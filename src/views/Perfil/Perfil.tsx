@@ -218,6 +218,7 @@ const Perfil = () => {
                   alt='Imagem do perfil'
                   width={80}
                   height={80}
+                  loading='eager'
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
               )}

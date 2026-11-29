@@ -116,7 +116,12 @@ aproveitar todas as viagens.
         {(transactions ?? []).map(transaction => {
           const visual = transactionVisual[transaction.tipo]
           const openReceipt = transaction.recargaId
-            ? () => router.push({ pathname: '/deposito_realizado', query: { id: transaction.recargaId } })
+            ? () =>
+                router.push(
+                  transaction.pixPendente
+                    ? { pathname: '/depositar_pix', query: { recarga: transaction.recargaId } }
+                    : { pathname: '/deposito_realizado', query: { id: transaction.recargaId } },
+                )
             : undefined
 
           return (

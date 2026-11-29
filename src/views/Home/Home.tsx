@@ -56,7 +56,8 @@ const Home = () => {
   const [avisos, setAvisos] = useState<Aviso[]>([])
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
-  // Enquanto mostra o que ficou salvo da última vez, a presença fica travada até chegar o dado novo.
+  // Enquanto mostra o que ficou salvo da última vez, avisa que está atualizando. O back confere a
+  // presença de qualquer forma, então o botão não precisa esperar.
   const [atualizando, setAtualizando] = useState(true)
   const hoje = diaLocal(new Date())
 
@@ -301,7 +302,7 @@ const Home = () => {
 
             <Button
               onClick={handleAttendance}
-              disabled={enviando || atualizando || Boolean(proxima.bloqueio)}
+              disabled={enviando || Boolean(proxima.bloqueio)}
               size='auto'
               bg={proxima.bloqueio ? 'grey300' : isConfirmed ? 'systemDanger' : 'royalAzure'}
               minHeight='5.2rem'

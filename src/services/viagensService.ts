@@ -1,4 +1,4 @@
-import { api, emCache, getUsuario, limparCache } from './api'
+import { api, atualizarCache, emCache, getUsuario, limparCache } from './api'
 import type { Sentido } from '@/components/sentidoTag/SentidoTag'
 
 import type { Preferencias, Turno } from './preferenciasService'
@@ -223,20 +223,21 @@ export const alternarPresenca = async <T extends Viagem>(viagem: T): Promise<T> 
           method: 'POST',
           body: { origemId: viagem.origemId, destinoId: viagem.destinoId },
         })
-  // Confirmar ou cancelar muda a lista de viagens e o saldo da carteira.
-  limparCache('viagens', 'carteira')
-
   // O back já devolve a participação atualizada: monta a viagem com ela em vez de buscar tudo de novo
   // (cada chamada custa 1–2 s). A contagem de vagas é ajustada aqui e se acerta na próxima busca.
   const confirmada = participacao.status === 'CONFIRMADA'
   const emEspera = participacao.status === 'EM_ESPERA'
   const estavaConfirmada = viagem.status === 'confirmed'
-  return {
-    ...viagem,
+  const mudancas = {
     participacaoId: participacao.id,
     ativa: confirmada || emEspera,
     emEspera,
-    status: confirmada ? 'confirmed' : 'pending',
+    status: confirmada ? ('confirmed' as const) : ('pending' as const),
     occupiedSeats: Math.max(viagem.occupiedSeats + Number(confirmada) - Number(estavaConfirmada), 0),
   }
+  // A lista guardada recebe a mesma mudança, para o Início e Viagens não carregarem tudo de novo.
+  atualizarCache<Viagem[]>('viagens', lista => lista.map(item => (item.id === viagem.id ? { ...item, ...mudancas } : item)))
+  // O saldo mudou (cobrança ou estorno).
+  limparCache('carteira')
+  return { ...viagem, ...mudancas }
 }
