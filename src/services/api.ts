@@ -16,7 +16,9 @@ export const ultimoValor = <T>(chave: string): T | undefined => {
   }
 }
 
-export const emCache = <T>(chave: string, buscar: () => Promise<T>, ms = 60_000): Promise<T> => {
+// 5 min: as próprias alterações do usuário atualizam ou limpam o cache; o que muda por fora
+// (operador cancela viagem, aprova recarga) aparece em até 5 min.
+export const emCache = <T>(chave: string, buscar: () => Promise<T>, ms = 5 * 60_000): Promise<T> => {
   const guardado = cache.get(chave)
   if (guardado && guardado.expira > Date.now()) return guardado.valor as Promise<T>
   const valor = buscar()
@@ -33,6 +35,19 @@ export const emCache = <T>(chave: string, buscar: () => Promise<T>, ms = 60_000)
     () => cache.delete(chave),
   )
   return valor
+}
+
+// Ajusta um dado já guardado (memória e aparelho) sem buscar de novo; se não houver nada guardado, não faz nada.
+export const atualizarCache = <T>(chave: string, mudar: (atual: T) => T) => {
+  const guardado = cache.get(chave)
+  if (guardado) guardado.valor = (guardado.valor as Promise<T>).then(mudar)
+  const salvo = ultimoValor<T>(chave)
+  if (salvo === undefined) return
+  try {
+    localStorage.setItem(SALVO + chave, JSON.stringify(mudar(salvo)))
+  } catch {
+    // Armazenamento indisponível: segue só com a memória.
+  }
 }
 
 export const limparCache = (...chaves: string[]) => {
@@ -80,7 +95,8 @@ export const api = async <T>(path: string, options: { method?: string; body?: un
     clearToken()
     window.location.href = '/login'
   }
-  if (!res.ok) throw new Error(data?.erro ?? 'Não foi possível conectar ao servidor')
+  // O status acompanha o erro para quem precisa distinguir, por exemplo, serviço desligado (503).
+  if (!res.ok) throw Object.assign(new Error(data?.erro ?? 'Não foi possível conectar ao servidor'), { status: res.status })
 
   return data as T
 }

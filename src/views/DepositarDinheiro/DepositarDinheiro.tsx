@@ -23,7 +23,23 @@ const DepositarDinheiro = () => {
 
   return (
     <Flex direction='column' bg='grey200' minHeight='100vh' pb='8rem'>
-      <Flex bg='systemWhite' direction='column' gap='1rem' p='3.5rem 3.5rem 0 3.5rem'>
+      <Flex bg='systemWhite' alignItems='center' gap='1.2rem' p='3.5rem 3.5rem 0 2rem'>
+        <button
+          type='button'
+          aria-label='Voltar para a carteira'
+          onClick={() => router.push('/carteira')}
+          style={{
+            background: 'transparent',
+            border: 'none',
+            color: '#132A4D',
+            cursor: 'pointer',
+            fontSize: '2.6rem',
+            lineHeight: 1,
+            padding: 0,
+          }}
+        >
+          ←
+        </button>
         <Text fontSize='3.4rem' fontWeight='bold'>
           Carteira
         </Text>
@@ -106,6 +122,45 @@ aproveitar todas as viagens.
           <Text color='prussianBlue' fontWeight='bold'>
             Pix
           </Text>
+        </button>
+
+        <button
+          type='button'
+          onClick={() => router.push({ pathname: '/depositar_pix', query: { forma: 'dinheiro' } })}
+          style={{
+            alignItems: 'center',
+            background: '#FFFFFF',
+            border: 'none',
+            borderRadius: '1.8rem',
+            boxShadow: '0 4px 12px rgba(21, 28, 42, 0.06)',
+            cursor: 'pointer',
+            display: 'flex',
+            gap: '1.2rem',
+            minHeight: '6.4rem',
+            padding: '1.2rem',
+            textAlign: 'left',
+            width: '100%',
+          }}
+        >
+          <Flex
+            alignItems='center'
+            bg='royalAzure'
+            borderRadius='50%'
+            h='3.6rem'
+            justifyContent='center'
+            minWidth='3.6rem'
+            w='3.6rem'
+          >
+            <Image src={icone_carteira} alt='' width={20} height={20} />
+          </Flex>
+          <Flex direction='column' gap='0.2rem'>
+            <Text color='prussianBlue' fontWeight='bold'>
+              Dinheiro na secretaria
+            </Text>
+            <Text color='blueSlate' variant='caption'>
+              Solicite aqui e pague presencialmente
+            </Text>
+          </Flex>
         </button>
 
         <Flex
