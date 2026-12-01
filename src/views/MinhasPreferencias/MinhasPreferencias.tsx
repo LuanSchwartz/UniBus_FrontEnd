@@ -67,10 +67,11 @@ type SecaoProps = {
   titulo: string
   descricao: string
   selecionadas: number
+  resumo?: string
   children: ReactNode
 }
 
-const Secao = ({ icone, iconeFundo, titulo, descricao, selecionadas, children }: SecaoProps) => (
+const Secao = ({ icone, iconeFundo, titulo, descricao, selecionadas, resumo, children }: SecaoProps) => (
   <Flex
     bg='systemWhite'
     borderRadius='1.8rem'
@@ -110,7 +111,7 @@ const Secao = ({ icone, iconeFundo, titulo, descricao, selecionadas, children }:
           whiteSpace: 'nowrap',
         }}
       >
-        {selecionadas ? `${selecionadas} ${selecionadas === 1 ? 'marcada' : 'marcadas'}` : 'Todas'}
+        {resumo ?? (selecionadas ? `${selecionadas} ${selecionadas === 1 ? 'marcada' : 'marcadas'}` : 'Todas')}
       </Text>
     </Flex>
     {children}
@@ -144,6 +145,24 @@ const MinhasPreferencias = () => {
     setPreferencias({ ...anterior, [campo]: nova })
     try {
       setPreferencias(await atualizarPreferencias({ [campo]: nova }))
+      setSituacao('salvo')
+    } catch (error) {
+      setPreferencias(anterior)
+      setErro((error as Error).message)
+      setSituacao('')
+    }
+  }
+
+  // Escolha única: tocar na parada marcada volta ao padrão (primeira parada da rota).
+  const escolherPonto = async (id: string) => {
+    if (!preferencias) return
+    const anterior = preferencias
+    const pontoEmbarqueId = anterior.pontoEmbarqueId === id ? null : id
+    setErro('')
+    setSituacao('salvando')
+    setPreferencias({ ...anterior, pontoEmbarqueId })
+    try {
+      setPreferencias(await atualizarPreferencias({ pontoEmbarqueId }))
       setSituacao('salvo')
     } catch (error) {
       setPreferencias(anterior)
@@ -213,6 +232,53 @@ const MinhasPreferencias = () => {
                   ? '✓ Preferências salvas'
                   : '')}
         </Text>
+
+        <Secao
+          icone={icone_pref}
+          iconeFundo='#E7F0FF'
+          titulo='Meu ponto em Pedro Osório'
+          descricao='Onde você embarca na ida e desce na volta.'
+          selecionadas={preferencias?.pontoEmbarqueId ? 1 : 0}
+          resumo={preferencias?.pontoEmbarqueId ? 'Escolhido' : 'Prefeitura'}
+        >
+          {opcoes && !opcoes.pontosEmbarque?.length ? (
+            <Text color='blueSlate' variant='caption'>
+              As paradas de Pedro Osório ainda não estão disponíveis.
+            </Text>
+          ) : (
+            <Flex direction='column' gap='0.8rem' role='radiogroup' aria-label='Ponto de embarque em Pedro Osório'>
+              {(opcoes?.pontosEmbarque ?? []).map(ponto => {
+                const ativo = preferencias?.pontoEmbarqueId === ponto.id
+                return (
+                  <button
+                    key={ponto.id}
+                    type='button'
+                    role='radio'
+                    aria-checked={ativo}
+                    disabled={!preferencias}
+                    onClick={() => escolherPonto(ponto.id)}
+                    style={opcaoStyle(ativo)}
+                  >
+                    <Flex direction='column' flex={1} gap='0.2rem'>
+                      <Text color='prussianBlue' fontWeight='bold'>
+                        {ponto.nome}
+                      </Text>
+                      {ponto.endereco && (
+                        <Text color='blueSlate' variant='caption'>
+                          {ponto.endereco}
+                        </Text>
+                      )}
+                    </Flex>
+                    <Marcador ativo={ativo} />
+                  </button>
+                )
+              })}
+            </Flex>
+          )}
+          <Text color='blueSlate' variant='caption'>
+            Sem escolha, você embarca na primeira parada da rota. Vale para as próximas confirmações.
+          </Text>
+        </Secao>
 
         <Secao
           icone={icone_horario}

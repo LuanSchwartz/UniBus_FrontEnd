@@ -33,6 +33,9 @@ type ProfileOption = {
   href?: string
 }
 
+// Preferências de viagem, pagamento e notificações são da rotina do estudante.
+const SO_ESTUDANTE = ['/notificacoes', '/minhas_preferencias', '/metodos_de_pagamento']
+
 const profileOptions: ProfileOption[] = [
   {
     title: 'Meus dados',
@@ -287,7 +290,7 @@ const Perfil = () => {
       </Flex>
 
       <Flex direction='column' gap='1rem' p='2rem'>
-        {profileOptions.map(option => (
+        {profileOptions.filter(option => usuario?.perfil !== 'MOTORISTA' || !SO_ESTUDANTE.includes(option.href ?? '')).map(option => (
           <button
             key={option.title}
             type='button'

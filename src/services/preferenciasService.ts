@@ -20,13 +20,23 @@ export type Turno = 'MANHA' | 'TARDE' | 'NOITE'
 
 type Opcao = { id: string; nome: string }
 
-export type OpcoesPreferencias = { rotas: Opcao[]; cidades: Opcao[] }
+export type PontoEmbarque = Opcao & { endereco: string | null }
 
-export type Preferencias = { rotaIds: string[]; cidadeIds: string[]; turnos: Turno[]; rotas: Opcao[] }
+export type OpcoesPreferencias = { rotas: Opcao[]; cidades: Opcao[]; pontosEmbarque?: PontoEmbarque[] }
+
+// pontoEmbarqueId: parada de Pedro Osório (embarque na ida, desembarque na volta); null = primeira da ida.
+export type Preferencias = {
+  rotaIds: string[]
+  cidadeIds: string[]
+  turnos: Turno[]
+  rotas: Opcao[]
+  pontoEmbarqueId?: string | null
+}
 
 export const getOpcoesPreferencias = () => api<OpcoesPreferencias>('/preferencias/opcoes')
 
 export const getPreferencias = () => emCache('preferencias', () => api<Preferencias>('/preferencias/me'))
 
 export const atualizarPreferencias = (dados: Partial<Omit<Preferencias, 'rotas'>>) =>
-  api<Preferencias>('/preferencias/me', { method: 'PATCH', body: dados }).finally(() => limparCache('preferencias'))
+  // As viagens guardadas usam o ponto de embarque escolhido aqui.
+  api<Preferencias>('/preferencias/me', { method: 'PATCH', body: dados }).finally(() => limparCache('preferencias', 'viagens'))

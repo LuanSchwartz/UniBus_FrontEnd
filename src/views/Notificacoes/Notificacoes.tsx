@@ -9,6 +9,7 @@ import {
   atualizarPreferenciasNotificacao,
   getPreferenciasNotificacao,
 } from '@/services/preferenciasService'
+import { ativarPush, desativarPush, pushAtivo, pushConfigurado } from '@/services/pushService'
 
 import iconeNotificacao from '../../../icons/iconeNotificacao.svg'
 import icone_alteracao_rota from '../../../icons/icone_alteracao_rota.svg'
@@ -126,12 +127,34 @@ const Notificacoes = () => {
   const router = useRouter()
   const [preferences, setPreferences] = useState<PreferenciasNotificacao | null>(null)
   const [erro, setErro] = useState('')
+  // null enquanto confere; o push só aparece quando o navegador suporta e o back está configurado.
+  const [push, setPush] = useState<{ disponivel: boolean; ligado: boolean } | null>(null)
+  const [pushMensagem, setPushMensagem] = useState('')
+  const [pushEnviando, setPushEnviando] = useState(false)
 
   useEffect(() => {
     getPreferenciasNotificacao()
       .then(setPreferences)
       .catch(error => setErro(error.message))
+    Promise.all([pushConfigurado(), pushAtivo()])
+      .then(([disponivel, ligado]) => setPush({ disponivel, ligado }))
+      .catch(() => setPush({ disponivel: false, ligado: false }))
   }, [])
+
+  const alternarPush = async () => {
+    if (!push) return
+    setPushMensagem('')
+    setPushEnviando(true)
+    try {
+      if (push.ligado) await desativarPush()
+      else await ativarPush()
+      setPush({ ...push, ligado: !push.ligado })
+    } catch (error) {
+      setPushMensagem((error as Error).message)
+    } finally {
+      setPushEnviando(false)
+    }
+  }
 
   // Salva a cada toque; se o back recusar, a chave volta ao valor anterior.
   const togglePreference = async (id: keyof PreferenciasNotificacao) => {
@@ -192,6 +215,33 @@ const Notificacoes = () => {
           <Text color={erro ? 'systemDanger' : 'blueSlate'} textAlign='center' role='alert'>
             {erro || 'Carregando...'}
           </Text>
+        )}
+        {push && (
+          <Flex direction='column' gap='0.8rem' bg='systemWhite' borderRadius='1.6rem' p='1.6rem'>
+            <Flex alignItems='center' gap='1.2rem'>
+              <Flex direction='column' flex={1} gap='0.2rem'>
+                <Text color='prussianBlue' fontWeight='bold'>
+                  Notificações no celular
+                </Text>
+                <Text color='blueSlate' variant='caption'>
+                  {push.disponivel
+                    ? 'Receba um aviso no aparelho mesmo com o app fechado.'
+                    : 'Indisponível neste navegador. No iPhone, adicione o UniBus à tela de início e abra por lá.'}
+                </Text>
+              </Flex>
+              <Toggle
+                label='Notificações no celular'
+                checked={push.ligado}
+                disabled={!push.disponivel || pushEnviando}
+                onClick={alternarPush}
+              />
+            </Flex>
+            {pushMensagem && (
+              <Text color='systemDanger' variant='caption' role='alert'>
+                {pushMensagem}
+              </Text>
+            )}
+          </Flex>
         )}
         {notificationOptions.map(option => {
           const isEnabled = !isMuted && Boolean(preferences?.[option.id])

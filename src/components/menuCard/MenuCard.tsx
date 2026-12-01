@@ -1,6 +1,9 @@
 import { A, Flex, Text } from '@nexpy/design-system'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
+import { useEffect, useState } from 'react'
+
+import { type Usuario, getUsuario, ultimoValor } from '@/services/api'
 
 import iconHome from '../../../icons/iconhome.svg'
 import iconHomeActive from '../../../icons/iconhome-active.svg'
@@ -46,8 +49,17 @@ const menuItems = [
   },
 ]
 
+// Motorista não tem carteira nem reserva viagens: o início dele é o painel da escala.
+const menuMotorista = [{ ...menuItems[0], href: '/motorista' }, menuItems[2], menuItems[4]]
+
 const MenuCard = () => {
   const router = useRouter()
+  const [motorista, setMotorista] = useState(false)
+
+  useEffect(() => {
+    void Promise.resolve().then(() => setMotorista(ultimoValor<Usuario>('usuario')?.perfil === 'MOTORISTA'))
+    getUsuario().then(usuario => setMotorista(usuario.perfil === 'MOTORISTA')).catch(() => undefined)
+  }, [])
 
   return (
     <Flex
@@ -62,7 +74,7 @@ const MenuCard = () => {
       justifyContent='space-around'
       boxShadow='0 -4px 20px rgba(15, 23, 42, 0.1)'
     >
-      {menuItems.map(item => {
+      {(motorista ? menuMotorista : menuItems).map(item => {
         const isProfileSection =
           item.href === '/perfil' &&
           ['/perfil', '/meus_dados', '/notificacoes', '/minhas_preferencias', '/metodos_de_pagamento', '/adicionar_cartao', '/ajuda', '/termos_de_uso', '/politica_de_privacidade', '/sair_conta'].includes(router.pathname)

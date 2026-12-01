@@ -1,9 +1,9 @@
 import { api, atualizarCache, emCache, getUsuario, limparCache } from './api'
 import type { Sentido } from '@/components/sentidoTag/SentidoTag'
 
-import type { Preferencias, Turno } from './preferenciasService'
+import { type Preferencias, type Turno, getPreferencias } from './preferenciasService'
 
-type Parada = { id: string; nome: string; cidade: string; ordem: number; endereco?: string | null; referencia?: string | null }
+type Parada = { id: string; pontoParadaId?: string; nome: string; cidade: string; ordem: number; endereco?: string | null; referencia?: string | null }
 
 type Veiculo = { identificacao: string; placa: string; tipo: 'ONIBUS' | 'VAN' }
 
@@ -72,7 +72,7 @@ export const diaLocal = (data: Date) => data.toLocaleDateString('en-CA', { timeZ
 const LIMITE = 100
 
 // A API devolve arrays sem total e a listagem começa pelas viagens mais antigas.
-const todasPaginas = async <T>(path: string) => {
+export const todasPaginas = async <T>(path: string) => {
   const itens: T[] = []
   for (let pagina = 1; ; pagina++) {
     const dados = await api<T[]>(`${path}?pagina=${pagina}&limite=${LIMITE}`)
@@ -107,11 +107,25 @@ const motivoBloqueio = (trecho: Trecho, ativa: boolean, emEspera: boolean, agora
     : null
 }
 
-const paraViagem = (trecho: Trecho, participacao?: Participacao | null): Viagem => {
+// Pontos do estudante: a parada da faculdade e a de Pedro Osório escolhida nas preferências.
+type MeusPontos = { escola?: string; embarque?: string | null }
+
+const meusPontos = async (): Promise<MeusPontos> => {
+  const [usuario, preferencias] = await Promise.all([getUsuario(), getPreferencias().catch(() => null)])
+  return { escola: usuario.estudante?.unidadeEnsino.pontoParadaId, embarque: preferencias?.pontoEmbarqueId }
+}
+
+const paraViagem = (trecho: Trecho, participacao?: Participacao | null, meus: MeusPontos = {}): Viagem => {
   const saida = new Date(trecho.saidaPrevistaEm)
   const agora = new Date()
-  const origem = trecho.paradas[0]
-  const destino = trecho.paradas[trecho.paradas.length - 1]
+  const achar = (ponto?: string | null) => trecho.paradas.find(parada => ponto && parada.pontoParadaId === ponto)
+  const escola = achar(meus.escola)
+  const casa = achar(meus.embarque)
+  // Ida: embarca na parada escolhida de Pedro Osório e desce na da faculdade; a volta é o contrário.
+  // Sem escolha, usa as pontas da rota.
+  const ida = trecho.sentido === 'IDA'
+  const origem = (ida ? casa : escola) || trecho.paradas[0]
+  const destino = (ida ? escola : casa) || trecho.paradas[trecho.paradas.length - 1]
   // Só a operação cancela a viagem; presença cancelada pelo estudante volta a "pendente" e pode ser reconfirmada.
   const cancelada = trecho.status === 'CANCELADO'
   const confirmada = participacao?.status === 'CONFIRMADA'
@@ -164,9 +178,10 @@ export const combinaComPreferencias = (viagem: Viagem, preferencias: Preferencia
 export const listarViagens = () => emCache('viagens', buscarViagens)
 
 const buscarViagens = async () => {
-  const [trechos, usuario] = await Promise.all([
+  const [trechos, usuario, meus] = await Promise.all([
     todasPaginas<Trecho>('/operacao/trechos'),
     getUsuario(),
+    meusPontos(),
   ])
   // A rota de participações é restrita a estudantes e responde 403 para os demais perfis.
   const participacoes =
@@ -176,6 +191,7 @@ const buscarViagens = async () => {
     paraViagem(
       trecho,
       participacoes.find(participacao => participacao.trechoId === trecho.id),
+      meus,
     ),
   )
 }
@@ -196,11 +212,11 @@ const duracao = (inicio: string, fim: string) => {
 }
 
 export const obterViagem = async (id: string): Promise<DetalheViagem> => {
-  const trecho = await api<Trecho>(`/operacao/trechos/${id}`)
+  const [trecho, meus] = await Promise.all([api<Trecho>(`/operacao/trechos/${id}`), meusPontos()])
   const saida = new Date(trecho.saidaPrevistaEm)
   const dataCompleta = saida.toLocaleDateString('pt-BR', { timeZone, weekday: 'long', day: 'numeric', month: 'long' })
   return {
-    ...paraViagem(trecho, trecho.minhaParticipacao),
+    ...paraViagem(trecho, trecho.minhaParticipacao, meus),
     dataCompleta: dataCompleta[0].toUpperCase() + dataCompleta.slice(1),
     duracao: duracao(trecho.saidaPrevistaEm, trecho.chegadaPrevistaEm),
     tarifa: trecho.tarifa ?? '2.00',
@@ -214,7 +230,6 @@ export const obterViagem = async (id: string): Promise<DetalheViagem> => {
 }
 
 // Confirmar cobra a tarifa na carteira; cancelar dentro do prazo estorna. Sem saldo, entra em espera.
-// shortcut: inscreve da primeira à última parada, criar seleção de pontos quando houver paradas intermediárias.
 export const alternarPresenca = async <T extends Viagem>(viagem: T): Promise<T> => {
   const participacao =
     viagem.ativa && viagem.participacaoId
