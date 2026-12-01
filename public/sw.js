@@ -17,14 +17,14 @@ self.addEventListener('push', event => {
   )
 })
 
-// Toque na notificação: foca o app aberto ou abre na tela de avisos.
+// Toque na notificação: foca o app aberto ou abre na central de notificações.
 self.addEventListener('notificationclick', event => {
   event.notification.close()
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(janelas => {
       const aberta = janelas.find(janela => new URL(janela.url).origin === self.location.origin)
-      if (aberta) return aberta.focus().then(janela => janela.navigate('/avisos'))
-      return self.clients.openWindow('/avisos')
+      if (aberta) return aberta.focus().then(janela => janela.navigate('/alertas'))
+      return self.clients.openWindow('/alertas')
     }),
   )
 })

@@ -86,8 +86,9 @@ const MenuCard = () => {
           ['/depositar_dinheiro', '/depositar_pix', '/deposito_realizado'].includes(
             router.pathname,
           )
+        const isNoticesSection = item.href === '/avisos' && router.pathname === '/alertas'
         const isActive =
-          router.pathname === item.href || isProfileSection || isTripSection || isWalletSection
+          router.pathname === item.href || isProfileSection || isTripSection || isWalletSection || isNoticesSection
 
         return (
           <A

@@ -1,6 +1,7 @@
 import { Box, Button, Flex, Text } from '@nexpy/design-system'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 
+import SinoAlertas from '@/components/sinoAlertas/SinoAlertas'
 import { sentidoVisual } from '@/components/sentidoTag/SentidoTag'
 import { type Usuario, getUsuario, ultimoValor } from '@/services/api'
 import {
@@ -172,9 +173,12 @@ const PainelMotorista = () => {
   return (
     <Flex direction='column' bg='grey200' minHeight='100vh' pb='12rem'>
       <Flex direction='column' bg='prussianBlue' p='4.5rem 2.4rem 7rem' gap='1rem'>
-        <Text fontSize='1.3rem' color='paleSlate'>
-          {maiuscula(formatarDia(hoje, { weekday: 'long', day: 'numeric', month: 'long' }))}
-        </Text>
+        <Flex justifyContent='space-between' alignItems='center'>
+          <Text fontSize='1.3rem' color='paleSlate'>
+            {maiuscula(formatarDia(hoje, { weekday: 'long', day: 'numeric', month: 'long' }))}
+          </Text>
+          <SinoAlertas />
+        </Flex>
         <Text fontSize='3rem' color='systemWhite' fontWeight='bold'>
           {nome ? `Olá, ${nome}!` : 'Olá!'}
         </Text>

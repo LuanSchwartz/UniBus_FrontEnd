@@ -4,12 +4,12 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
 
 import Image from 'next/image'
-import iconbell from '../../../icons/iconbell.svg'
 import iconConfirmed from '../../../icons/iconconfirmed.svg'
 import iconCancel from '../../../icons/iconcancel.svg'
 
 import MyTripsCard, { Parada } from '@/components/myTripsCard/MyTripsCard'
 import NoticesCard from '@/components/noticesCard/NoticesCard'
+import SinoAlertas from '@/components/sinoAlertas/SinoAlertas'
 import { sentidoVisual } from '@/components/sentidoTag/SentidoTag'
 import { type Usuario, getUsuario, ultimoValor } from '@/services/api'
 import { type Aviso, listarAvisos } from '@/services/avisosService'
@@ -138,24 +138,7 @@ const Home = () => {
           <Text fontSize='1.3rem' color='paleSlate'>
             {maiuscula(formatarDia(hoje, { weekday: 'long', day: 'numeric', month: 'long' }))}
           </Text>
-          <button
-            type='button'
-            aria-label='Ver avisos'
-            onClick={() => router.push('/avisos')}
-            style={{
-              alignItems: 'center',
-              background: 'rgba(255, 255, 255, 0.12)',
-              border: 'none',
-              borderRadius: '50%',
-              cursor: 'pointer',
-              display: 'flex',
-              height: '4rem',
-              justifyContent: 'center',
-              width: '4rem',
-            }}
-          >
-            <Image src={iconbell} alt='' width={18} height={18} style={{ filter: 'brightness(0) invert(1)' }} />
-          </button>
+          <SinoAlertas />
         </Flex>
 
         <Text fontSize='3rem' color='systemWhite' fontWeight='bold'>
