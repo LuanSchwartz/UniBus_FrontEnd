@@ -3,6 +3,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/router'
 
 import { logout } from '@/services/api'
+import { desativarPush } from '@/services/pushService'
 
 import logo_sair from '../../../icons/logo_sair.svg'
 import logo_sair_2 from '../../../icons/logo_sair_2.svg'
@@ -82,6 +83,8 @@ const SairConta = () => {
           type='button'
           onClick={async () => {
             await logout()
+            // O back já encerrou as inscrições da sessão; falta tirar do navegador.
+            await desativarPush(false).catch(() => undefined)
             router.push('/')
           }}
           style={{

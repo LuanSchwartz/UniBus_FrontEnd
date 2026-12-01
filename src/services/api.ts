@@ -125,7 +125,7 @@ export type Usuario = {
   estudante: {
     curso: string | null
     cidadeOrigem: { nome: string } | null
-    unidadeEnsino: { nome: string; instituicaoEnsino: { nome: string } }
+    unidadeEnsino: { nome: string; pontoParadaId?: string; instituicaoEnsino: { nome: string } }
   } | null
 }
 

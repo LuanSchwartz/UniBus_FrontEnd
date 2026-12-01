@@ -4,6 +4,7 @@ import { useRouter } from 'next/router'
 import { type ReactNode, useEffect, useState } from 'react'
 
 import { sentidoVisual } from '@/components/sentidoTag/SentidoTag'
+import { getUsuario } from '@/services/api'
 import { formatarMoeda } from '@/services/carteiraService'
 import { type DetalheViagem, alternarPresenca, obterViagem } from '@/services/viagensService'
 
@@ -34,6 +35,7 @@ const statusConfig = {
 }
 
 const nomeTurno = { MANHA: 'Manhã', TARDE: 'Tarde', NOITE: 'Noite' }
+const AZUL_ESCOLA = '#2F5FD8'
 
 const Secao = ({ titulo, children }: { titulo: string; children: ReactNode }) => (
   <Flex
@@ -73,6 +75,13 @@ const DetalhesViagem = () => {
   const [trip, setTrip] = useState<DetalheViagem | null>(null)
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
+  const [pontoEscola, setPontoEscola] = useState<string>()
+
+  useEffect(() => {
+    getUsuario()
+      .then(usuario => setPontoEscola(usuario.estudante?.unidadeEnsino.pontoParadaId))
+      .catch(() => undefined)
+  }, [])
 
   useEffect(() => {
     if (!tripId) return
@@ -101,6 +110,10 @@ const DetalhesViagem = () => {
         : statusConfig[trip.status]
   const occupancy = trip.totalSeats > 0 ? Math.min((occupiedSeats / trip.totalSeats) * 100, 100) : 0
   const ultimaParada = trip.paradas.length - 1
+  // Embarque e desembarque já vêm da viagem (parada escolhida em Pedro Osório e a da faculdade).
+  const escola = pontoEscola ? trip.paradas.findIndex(parada => parada.pontoParadaId === pontoEscola) : -1
+  const embarque = trip.paradas.findIndex(parada => parada.id === trip.origemId)
+  const desembarque = trip.paradas.findIndex(parada => parada.id === trip.destinoId)
 
   const handleAttendance = async () => {
     setErro('')
@@ -196,15 +209,17 @@ const DetalhesViagem = () => {
         <Secao titulo='Itinerário'>
           <Flex direction='column' position='relative'>
             {trip.paradas.map((parada, indice) => {
-              const ponta = indice === 0 || indice === ultimaParada
+              const ehEscola = indice === escola
+              const ponta = indice === 0 || indice === ultimaParada || indice === embarque || indice === desembarque
+              const corPonto = ehEscola ? AZUL_ESCOLA : direcao.cor
               return (
                 <Flex key={parada.id} gap='1.2rem' alignItems='stretch'>
                   <Flex direction='column' alignItems='center' w='1.4rem'>
                     <span
                       aria-hidden
                       style={{
-                        background: indice === ultimaParada ? direcao.cor : '#FFFFFF',
-                        border: `2px solid ${ponta ? direcao.cor : '#CBD5E1'}`,
+                        background: ehEscola || indice === ultimaParada ? corPonto : '#FFFFFF',
+                        border: `2px solid ${ponta ? corPonto : '#CBD5E1'}`,
                         borderRadius: '50%',
                         flexShrink: 0,
                         height: ponta ? '1.4rem' : '1rem',
@@ -218,7 +233,11 @@ const DetalhesViagem = () => {
                   </Flex>
                   <Flex direction='column' gap='0.2rem' pb={indice < ultimaParada ? '1.4rem' : 0} flex={1}>
                     <Flex justifyContent='space-between' gap='1rem'>
-                      <Text color='prussianBlue' fontWeight={ponta ? 'bold' : 'normal'}>
+                      <Text
+                        color='prussianBlue'
+                        fontWeight={ponta ? 'bold' : 'normal'}
+                        style={ehEscola ? { color: AZUL_ESCOLA } : undefined}
+                      >
                         {parada.nome}
                       </Text>
                       {indice === 0 && (
@@ -235,14 +254,10 @@ const DetalhesViagem = () => {
                     <Text color='blueSlate' fontSize='1.2rem'>
                       {[parada.cidade, parada.endereco, parada.referencia].filter(Boolean).join(' · ')}
                     </Text>
-                    {indice === 0 && (
-                      <Text fontSize='1.1rem' fontWeight='bold' style={{ color: direcao.cor }}>
-                        Embarque
-                      </Text>
-                    )}
-                    {indice === ultimaParada && (
-                      <Text fontSize='1.1rem' fontWeight='bold' style={{ color: direcao.cor }}>
-                        Desembarque
+                    {(indice === embarque || indice === desembarque) && (
+                      <Text fontSize='1.1rem' fontWeight='bold' style={{ color: corPonto }}>
+                        {indice === embarque ? 'Embarque' : 'Desembarque'}
+                        {ehEscola && ' · Sua faculdade'}
                       </Text>
                     )}
                   </Flex>

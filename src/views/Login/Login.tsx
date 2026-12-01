@@ -3,7 +3,8 @@ import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { type FormEvent, useState } from 'react'
 
-import { login } from '@/services/api'
+import { getUsuario, login } from '@/services/api'
+import { religarPush } from '@/services/pushService'
 
 import logo from '../../../icons/logo.svg'
 
@@ -21,7 +22,10 @@ const Login = () => {
     setEnviando(true)
     try {
       await login(email.trim(), senha)
-      await router.push('/inicio')
+      const usuario = await getUsuario()
+      // Se este aparelho já tinha notificações ligadas, passa a recebê-las desta conta.
+      void religarPush()
+      await router.push(usuario.perfil === 'MOTORISTA' ? '/motorista' : '/inicio')
     } catch (error) {
       setErro((error as Error).message)
     } finally {

@@ -3,7 +3,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 
-import { type Usuario, atualizarUsuario, getUsuario, perfilLabel } from '@/services/api'
+import { type Usuario, atualizarUsuario, getFotoPerfil, getUsuario, perfilLabel } from '@/services/api'
 
 import iconCalendar from '../../../icons/iconcalendar.svg'
 import iconPin from '../../../icons/iconpin.svg'
@@ -95,6 +95,7 @@ const validate = (data: PersonalData) => {
 const MeusDados = () => {
   const router = useRouter()
   const [usuario, setUsuario] = useState<Usuario | null>(null)
+  const [foto, setFoto] = useState<string | null>(null)
   const [personalData, setPersonalData] = useState<PersonalData>(emptyPersonalData)
   const [savedData, setSavedData] = useState<PersonalData>(emptyPersonalData)
   const [errors, setErrors] = useState<Partial<Record<keyof PersonalData, string>>>({})
@@ -113,9 +114,15 @@ const MeusDados = () => {
 
   useEffect(() => {
     getUsuario()
-      .then(applyUsuario)
+      .then(dados => {
+        applyUsuario(dados)
+        if (dados.fotoUrl) getFotoPerfil().then(setFoto).catch(() => undefined)
+      })
       .catch(error => setFeedback({ type: 'error', text: error.message }))
   }, [])
+
+  // Libera a imagem anterior da memória quando a foto muda.
+  useEffect(() => () => { if (foto) URL.revokeObjectURL(foto) }, [foto])
 
   const handleSave = async () => {
     const nextErrors = validate(personalData)
@@ -193,13 +200,18 @@ const MeusDados = () => {
           bg='grey100'
           style={{ overflow: 'hidden' }}
         >
-          <Image
-            src={foto_perfil}
-            alt={`Imagem de perfil de ${usuario?.nome ?? ''}`}
-            width={80}
-            height={80}
-            style={{ height: '100%', objectFit: 'cover', width: '100%' }}
-          />
+          {/* A foto vem como blob local; o otimizador de imagens do Next não se aplica. */}
+          {foto ? (
+            <img src={foto} alt={`Foto de perfil de ${usuario?.nome ?? ''}`} style={{ height: '100%', objectFit: 'cover', width: '100%' }} />
+          ) : (
+            <Image
+              src={foto_perfil}
+              alt={`Imagem de perfil de ${usuario?.nome ?? ''}`}
+              width={80}
+              height={80}
+              style={{ height: '100%', objectFit: 'cover', width: '100%' }}
+            />
+          )}
         </Flex>
         <Text color='blueSlate'>{usuario ? perfilLabel[usuario.perfil] : ''}</Text>
         <Text fontSize='2rem' fontWeight='bold' color='prussianBlue'>

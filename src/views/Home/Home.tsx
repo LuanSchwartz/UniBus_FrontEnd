@@ -90,6 +90,13 @@ const Home = () => {
     listarAvisos(3).then(setAvisos).catch(falhar)
   }, [])
 
+  // Sessão de motorista aberta direto no Início vai para o painel dele (o usuário fica em cache).
+  useEffect(() => {
+    getUsuario()
+      .then(usuario => usuario.perfil === 'MOTORISTA' && router.replace('/motorista'))
+      .catch(() => undefined)
+  }, [router])
+
   const minhas = (viagens ?? []).filter(viagem => combinaComPreferencias(viagem, preferencias))
   const proxima = minhas[0]
   const isConfirmed = proxima?.ativa ?? false

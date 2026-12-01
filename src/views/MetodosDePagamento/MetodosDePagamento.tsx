@@ -88,8 +88,9 @@ const MetodosDePagamento = () => {
             </Flex>
           </Flex>
           <Text color='blueSlate' variant='caption' lineHeight='1.4'>
-            Escolha o valor, pague com o QR code ou o Pix copia e cola e toque em &quot;Já fiz o
-            Pix&quot;. A secretaria confere o pagamento e libera o saldo após a aprovação.
+            Escolha o valor e pague com o QR code ou o Pix copia e cola. O saldo entra na carteira
+            assim que o pagamento é confirmado. Se o Pix não for pago em cerca de 30 minutos, a
+            cobrança é cancelada e você pode gerar outra.
           </Text>
           <button
             type='button'
@@ -127,9 +128,13 @@ const MetodosDePagamento = () => {
               Dinheiro na secretaria
             </Text>
             <Text color='blueSlate' variant='caption'>
-              Pagamento presencial, com saldo creditado na hora.
+              Valor mínimo de {formatarMoeda(RECARGA_MINIMA)}
             </Text>
           </Flex>
+          <Text color='blueSlate' variant='caption' lineHeight='1.4'>
+            Peça a recarga aqui no app, pague o valor em dinheiro na secretaria e o saldo entra assim
+            que a operação confirmar o recebimento.
+          </Text>
           <Flex alignItems='center' gap='0.8rem'>
             <Image src={iconclock} alt='' width={16} height={16} />
             <Text color='blueSlate' variant='caption'>
@@ -142,6 +147,25 @@ const MetodosDePagamento = () => {
               Secretaria de Educação - Rua Maximiano Tupinambá da Costa, s/nº
             </Text>
           </Flex>
+          <button
+            type='button'
+            onClick={() => router.push({ pathname: '/depositar_pix', query: { forma: 'dinheiro' } })}
+            style={{
+              alignItems: 'center',
+              background: '#FFFFFF',
+              border: '1.5px solid #2874E8',
+              borderRadius: '1rem',
+              color: '#2874E8',
+              cursor: 'pointer',
+              display: 'flex',
+              fontSize: '1.3rem',
+              fontWeight: 'bold',
+              justifyContent: 'center',
+              minHeight: '4.4rem',
+            }}
+          >
+            Pedir recarga em dinheiro
+          </button>
         </Flex>
 
         <Flex bg='aliceBlue' borderRadius='1.6rem' direction='column' gap='0.6rem' p='1.6rem'>
