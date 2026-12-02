@@ -1,8 +1,9 @@
 import { Flex, Text } from '@nexpy/design-system'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
+import { useState } from 'react'
 
-import { logout } from '@/services/api'
+import { logout, sairDesteAparelho } from '@/services/api'
 import { desativarPush } from '@/services/pushService'
 
 import logo_sair from '../../../icons/logo_sair.svg'
@@ -10,6 +11,8 @@ import logo_sair_2 from '../../../icons/logo_sair_2.svg'
 
 const SairConta = () => {
   const router = useRouter()
+  const [saindo, setSaindo] = useState(false)
+  const [falhou, setFalhou] = useState(false)
 
   return (
     <Flex direction='column' bg='grey200' minHeight='100vh' pb='10rem'>
@@ -79,10 +82,26 @@ const SairConta = () => {
           para acessar o aplicativo.
         </Text>
 
+        {falhou && (
+          <Text color='systemDanger' variant='caption' textAlign='center' mt='1.6rem' role='alert'>
+            Não conseguimos confirmar a saída no servidor, então sua sessão pode continuar ativa. Verifique a
+            internet e tente de novo.
+          </Text>
+        )}
+
         <button
           type='button'
+          disabled={saindo}
           onClick={async () => {
-            await logout()
+            setSaindo(true)
+            setFalhou(false)
+            try {
+              await logout()
+            } catch {
+              setFalhou(true)
+              setSaindo(false)
+              return
+            }
             // O back já encerrou as inscrições da sessão; falta tirar do navegador.
             await desativarPush(false).catch(() => undefined)
             router.push('/')
@@ -110,9 +129,33 @@ const SairConta = () => {
             }}
           >
             <Image src={logo_sair_2} alt='' width={20} height={20} />
-            <span>Sair da conta</span>
+            <span>{saindo ? 'Saindo...' : falhou ? 'Tentar de novo' : 'Sair da conta'}</span>
           </span>
         </button>
+
+        {falhou && (
+          <button
+            type='button'
+            onClick={async () => {
+              // Sessão segue válida no servidor: tenta tirar as notificações deste aparelho antes de esquecer o token.
+              await desativarPush().catch(() => undefined)
+              sairDesteAparelho()
+              router.push('/')
+            }}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#64748B',
+              cursor: 'pointer',
+              fontSize: '1.4rem',
+              fontWeight: 'bold',
+              marginTop: '1.4rem',
+              textDecoration: 'underline',
+            }}
+          >
+            Sair só deste aparelho
+          </button>
+        )}
       </Flex>
     </Flex>
   )

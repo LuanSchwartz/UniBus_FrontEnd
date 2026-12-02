@@ -61,11 +61,10 @@ export type Convocacao = {
   responderAte: string
 }
 
-// Viagens do motorista a partir de hoje (inclui as de hoje já concluídas, para o resumo do dia).
+// Viagens do motorista dos últimos 30 dias em diante: as passadas viram o histórico do painel.
 export const listarAtendimentos = async () => {
-  const hoje = diaLocal(new Date())
-  const lista = await todasPaginas<Atendimento>('/operacao/trechos/me')
-  return lista.filter(trecho => diaLocal(new Date(trecho.saidaPrevistaEm)) >= hoje)
+  const desde = diaLocal(new Date(Date.now() - 30 * 86_400_000))
+  return todasPaginas<Atendimento>(`/operacao/trechos/me?desde=${desde}`)
 }
 
 export const obterResumo = (trechoId: string) => api<Resumo>(`/operacao/trechos/${trechoId}/resumo`)
@@ -77,6 +76,10 @@ export const listarConvocacoesPendentes = async () =>
   (await api<Convocacao[]>('/operacao/convocacoes/minhas?limite=50')).filter(
     convocacao => convocacao.status === 'PENDENTE' && new Date(convocacao.responderAte) > new Date(),
   )
+
+// Só vale com o trecho em andamento; repetir não duplica (o back devolve o mesmo embarque).
+export const registrarEmbarque = (trechoId: string, participacaoId: string) =>
+  api(`/operacao/trechos/${trechoId}/embarques`, { method: 'POST', body: { participacaoId } })
 
 export const responderConvocacao = (id: string, aceitar: boolean) =>
   api(`/operacao/convocacoes/${id}/responder`, { method: 'POST', body: { aceitar } })

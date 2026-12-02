@@ -109,10 +109,14 @@ export const login = async (email: string, senha: string) => {
   setToken(token)
 }
 
+// O back só revoga a sessão quando este POST conclui. Se falhar, o token continua: a tela decide
+// entre tentar de novo ou sair só deste aparelho (sairDesteAparelho).
 export const logout = async () => {
-  await api('/auth/logout', { method: 'POST' }).catch(() => undefined)
+  await api('/auth/logout', { method: 'POST' })
   clearToken()
 }
+
+export const sairDesteAparelho = () => clearToken()
 
 export type Usuario = {
   id: string
