@@ -14,6 +14,7 @@ import {
   listarConvocacoesPendentes,
   listarPassageiros,
   obterResumo,
+  desfazerEmbarque,
   registrarEmbarque,
   responderConvocacao,
 } from '@/services/motoristaService'
@@ -182,6 +183,19 @@ const PainelMotorista = () => {
   const porNome = (a: Passageiro, b: Passageiro) => a.estudante.usuario.nome.localeCompare(b.estudante.usuario.nome)
   // Concluída sem nenhum embarque registrado: ninguém marcou, então não dá para dizer quem faltou (o back também não lança falta).
   const mostrarEmbarque = emAndamento || (trecho?.status === 'CONCLUIDO' && (resumo?.totais.embarcados ?? 0) > 0)
+
+  const desembarcar = async (passageiro: Passageiro) => {
+    if (!selecionado || !window.confirm(`Desfazer o embarque de ${passageiro.estudante.usuario.nome}?`)) return
+    setRegistrando(passageiro.id)
+    try {
+      await desfazerEmbarque(passageiro.embarques[0].id)
+      await carregarResumo(selecionado)
+    } catch (error) {
+      setErro((error as Error).message)
+    } finally {
+      setRegistrando(undefined)
+    }
+  }
 
   const embarcar = async (passageiro: Passageiro) => {
     if (!selecionado) return
@@ -514,11 +528,24 @@ const PainelMotorista = () => {
                                               {registrando === passageiro.id ? 'Registrando...' : '✓ Embarcou'}
                                             </button>
                                           ) : mostrarEmbarque && (
-                                            <Etiqueta
-                                              texto={embarcou ? `Embarcou ${hora(passageiro.embarques[0].registradoEm)}` : 'Não embarcou'}
-                                              cor={embarcou ? '#059669' : '#B45309'}
-                                              fundo={embarcou ? '#ECFDF5' : '#FFFBEB'}
-                                            />
+                                            <Flex alignItems='center' gap='0.6rem'>
+                                              <Etiqueta
+                                                texto={embarcou ? `Embarcou ${hora(passageiro.embarques[0].registradoEm)}` : 'Não embarcou'}
+                                                cor={embarcou ? '#059669' : '#B45309'}
+                                                fundo={embarcou ? '#ECFDF5' : '#FFFBEB'}
+                                              />
+                                              {emAndamento && grupo.embarque && embarcou && (
+                                                <button
+                                                  type='button'
+                                                  disabled={registrando === passageiro.id}
+                                                  onClick={() => desembarcar(passageiro)}
+                                                  aria-label={`Desfazer embarque de ${passageiro.estudante.usuario.nome}`}
+                                                  style={{ background: 'transparent', border: 'none', color: '#64748B', cursor: 'pointer', fontSize: '1.2rem', fontWeight: 700, padding: '0.4rem', textDecoration: 'underline' }}
+                                                >
+                                                  {registrando === passageiro.id ? '...' : 'Desfazer'}
+                                                </button>
+                                              )}
+                                            </Flex>
                                           )}
                                         </Flex>
                                       )

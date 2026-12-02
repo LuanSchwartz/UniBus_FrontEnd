@@ -81,5 +81,9 @@ export const listarConvocacoesPendentes = async () =>
 export const registrarEmbarque = (trechoId: string, participacaoId: string) =>
   api(`/operacao/trechos/${trechoId}/embarques`, { method: 'POST', body: { participacaoId } })
 
+// Toque errado no "Embarcou": volta o aluno para "não embarcou" (só com a viagem em andamento).
+export const desfazerEmbarque = (embarqueId: string) =>
+  api(`/operacao/embarques/${embarqueId}/estornar`, { method: 'POST', body: { motivo: 'Marcado por engano pelo motorista' } })
+
 export const responderConvocacao = (id: string, aceitar: boolean) =>
   api(`/operacao/convocacoes/${id}/responder`, { method: 'POST', body: { aceitar } })
