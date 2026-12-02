@@ -166,6 +166,12 @@ const PainelMotorista = () => {
   const deHoje = lista.filter(trecho => diaLocal(new Date(trecho.saidaPrevistaEm)) === hoje)
   const proximos = lista.filter(trecho => diaLocal(new Date(trecho.saidaPrevistaEm)) > hoje)
   const trecho = todas.find(item => item.id === selecionado)
+  const doHistorico = Boolean(trecho && anteriores.includes(trecho))
+  // Fecha a viagem do histórico e volta para a próxima viagem (ou nenhuma).
+  const fecharHistorico = () => {
+    setPassageiros(null)
+    setSelecionado((lista.find(item => !encerrada(item)) ?? lista[0])?.id)
+  }
   const resumo = selecionado ? resumos[selecionado] : undefined
   const confirmadosHoje = deHoje.reduce((soma, item) => soma + (resumos[item.id]?.totais.confirmados ?? 0), 0)
   const proximaSaida = deHoje.find(item => !encerrada(item) && new Date(item.saidaPrevistaEm).getTime() > agora)
@@ -326,6 +332,15 @@ const PainelMotorista = () => {
                   <Text fontWeight='bold' fontSize='1.3rem' color='prussianBlue'>
                     {faltaPara(trecho.saidaPrevistaEm, agora)}
                   </Text>
+                )}
+                {doHistorico && (
+                  <button
+                    type='button'
+                    onClick={fecharHistorico}
+                    style={{ background: 'transparent', border: 'none', color: '#2F5FD8', cursor: 'pointer', fontSize: '1.3rem', fontWeight: 700, padding: 0 }}
+                  >
+                    ✕ Fechar
+                  </button>
                 )}
               </Flex>
               <Flex direction='column' gap='1rem' p='2rem'>
@@ -554,10 +569,10 @@ const PainelMotorista = () => {
                     type='button'
                     aria-pressed={ativo}
                     onClick={() => {
-                      if (!ativo) {
-                        setPassageiros(null)
-                        setSelecionado(item.id)
-                      }
+                      // Tocar de novo na mesma viagem fecha os detalhes.
+                      if (ativo) return fecharHistorico()
+                      setPassageiros(null)
+                      setSelecionado(item.id)
                       // Os detalhes ficam no topo da tela.
                       window.scrollTo({ top: 0, behavior: 'smooth' })
                     }}
