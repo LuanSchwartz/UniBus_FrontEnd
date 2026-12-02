@@ -350,7 +350,7 @@ const DetalhesViagem = () => {
               Chegue com 10 minutos de antecedência
             </Text>
             <Text color='blueSlate' variant='caption'>
-              Mudanças de horário ou cancelamentos aparecem em Avisos.
+              Mudanças de horário ou cancelamentos aparecem em Notificações, no sino do Início.
             </Text>
           </Flex>
         </Flex>
