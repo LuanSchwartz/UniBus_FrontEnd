@@ -11,8 +11,12 @@ const SinoAlertas = () => {
   const router = useRouter()
   const [naoLidas, setNaoLidas] = useState(0)
 
+  // Confere a cada minuto, como o painel do motorista; ao voltar da central, a tela remonta e confere na hora.
   useEffect(() => {
-    contarNaoLidas().then(setNaoLidas).catch(() => undefined)
+    const conferir = () => contarNaoLidas().then(setNaoLidas).catch(() => undefined)
+    void conferir()
+    const intervalo = setInterval(conferir, 60_000)
+    return () => clearInterval(intervalo)
   }, [])
 
   return (

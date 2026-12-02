@@ -11,7 +11,14 @@ type Participacao = {
   id: string
   trechoId: string
   status: 'EM_ESPERA' | 'CONFIRMADA' | 'CANCELADA' | 'EXPIRADA'
+  // Inclusão do operador depois do prazo: o estudante tem até 30 min (limitado à saída) para desistir com estorno.
+  confirmacaoTardia?: boolean
+  limiteEstornoEm?: string | null
 }
+
+// Prazo de cancelamento desta participação: o da tardia, se houver, ou o normal do trecho.
+const limiteCancelamento = (trecho: Trecho, participacao?: Participacao | null) =>
+  (participacao?.confirmacaoTardia && participacao.limiteEstornoEm) || trecho.limiteCancelamentoEm
 
 type Trecho = {
   id: string
@@ -70,12 +77,13 @@ const timeZone = 'America/Sao_Paulo'
 
 export const diaLocal = (data: Date) => data.toLocaleDateString('en-CA', { timeZone })
 const LIMITE = 100
+const DIAS_DE_HISTORICO = 7
 
 // A API devolve arrays sem total e a listagem começa pelas viagens mais antigas.
 export const todasPaginas = async <T>(path: string) => {
   const itens: T[] = []
   for (let pagina = 1; ; pagina++) {
-    const dados = await api<T[]>(`${path}?pagina=${pagina}&limite=${LIMITE}`)
+    const dados = await api<T[]>(`${path}${path.includes('?') ? '&' : '?'}pagina=${pagina}&limite=${LIMITE}`)
     itens.push(...dados)
     if (dados.length < LIMITE) return itens
   }
@@ -92,13 +100,14 @@ const hora = (iso: string) =>
 
 // Espelha as regras do back: confirmar até 1 h antes com o trecho aberto; cancelar até o mesmo limite
 // (quem está na fila de espera pode sair até a saída).
-const motivoBloqueio = (trecho: Trecho, ativa: boolean, emEspera: boolean, agora: Date) => {
+const motivoBloqueio = (trecho: Trecho, participacao: Participacao | null | undefined, ativa: boolean, emEspera: boolean, agora: Date) => {
   if (trecho.status === 'CANCELADO') return 'Viagem cancelada'
   if (trecho.status === 'CONCLUIDO') return 'Viagem concluída'
   if (trecho.status === 'EM_ANDAMENTO') return 'Viagem em andamento'
   if (ativa) {
-    const limite = emEspera ? trecho.saidaPrevistaEm : trecho.limiteCancelamentoEm
-    return agora > new Date(limite) || (!emEspera && trecho.inscricoesSuspensas)
+    // Na espera pode desistir até a saída, sem débito. Tardia vale mesmo com inscrições suspensas (regra do back).
+    const limite = emEspera ? trecho.saidaPrevistaEm : limiteCancelamento(trecho, participacao)
+    return agora > new Date(limite) || (!emEspera && !participacao?.confirmacaoTardia && trecho.inscricoesSuspensas)
       ? `Cancelamento encerrado às ${hora(limite)}`
       : null
   }
@@ -161,7 +170,7 @@ const paraViagem = (trecho: Trecho, participacao?: Participacao | null, meus: Me
     participacaoId: participacao?.id,
     ativa: trecho.status !== 'CANCELADO' && (confirmada || emEspera),
     emEspera,
-    bloqueio: motivoBloqueio(trecho, confirmada || emEspera, emEspera, agora),
+    bloqueio: motivoBloqueio(trecho, participacao, confirmada || emEspera, emEspera, agora),
   }
 }
 
@@ -178,8 +187,10 @@ export const combinaComPreferencias = (viagem: Viagem, preferencias: Preferencia
 export const listarViagens = () => emCache('viagens', buscarViagens)
 
 const buscarViagens = async () => {
+  // Só a última semana e o que vem pela frente: sem isso a lista cresce para sempre.
+  const desde = diaLocal(new Date(Date.now() - DIAS_DE_HISTORICO * 86_400_000))
   const [trechos, usuario, meus] = await Promise.all([
-    todasPaginas<Trecho>('/operacao/trechos'),
+    todasPaginas<Trecho>(`/operacao/trechos?desde=${desde}`),
     getUsuario(),
     meusPontos(),
   ])
@@ -220,7 +231,7 @@ export const obterViagem = async (id: string): Promise<DetalheViagem> => {
     dataCompleta: dataCompleta[0].toUpperCase() + dataCompleta.slice(1),
     duracao: duracao(trecho.saidaPrevistaEm, trecho.chegadaPrevistaEm),
     tarifa: trecho.tarifa ?? '2.00',
-    cancelamentoAte: hora(trecho.limiteCancelamentoEm),
+    cancelamentoAte: hora(limiteCancelamento(trecho, trecho.minhaParticipacao)),
     paradas: trecho.paradas,
     transporte: [
       trecho.veiculo && { veiculo: trecho.veiculo, motorista: trecho.motorista?.usuario.nome ?? null, extra: false },

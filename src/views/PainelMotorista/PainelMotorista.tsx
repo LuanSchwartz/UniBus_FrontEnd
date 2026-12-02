@@ -14,6 +14,7 @@ import {
   listarConvocacoesPendentes,
   listarPassageiros,
   obterResumo,
+  registrarEmbarque,
   responderConvocacao,
 } from '@/services/motoristaService'
 import { diaLocal } from '@/services/viagensService'
@@ -96,6 +97,7 @@ const PainelMotorista = () => {
   const [erro, setErro] = useState('')
   const [respondendo, setRespondendo] = useState<string>()
   const [paradaAberta, setParadaAberta] = useState<string>()
+  const [registrando, setRegistrando] = useState<string>()
   const hoje = diaLocal(new Date(agora))
 
   const carregarResumo = useCallback(async (trechoId: string) => {
@@ -114,7 +116,9 @@ const PainelMotorista = () => {
       const doDia = lista.filter(trecho => diaLocal(new Date(trecho.saidaPrevistaEm)) === diaLocal(new Date()))
       const deHoje = await Promise.all(doDia.map(trecho => obterResumo(trecho.id).catch(() => null)))
       setResumos(atual => ({ ...atual, ...Object.fromEntries(deHoje.filter(r => r !== null).map(r => [r.trechoId, r])) }))
-      setSelecionado(atual => atual ?? (lista.find(trecho => !encerrada(trecho)) ?? lista[0])?.id)
+      // Começa pela próxima viagem de hoje em diante; o histórico só abre quando o motorista toca nele.
+      const futuras = lista.filter(trecho => diaLocal(new Date(trecho.saidaPrevistaEm)) >= diaLocal(new Date()))
+      setSelecionado(atual => atual ?? (futuras.find(trecho => !encerrada(trecho)) ?? futuras[0])?.id)
       setAtualizadoEm(Date.now())
     } catch (error) {
       setErro((error as Error).message)
@@ -155,10 +159,13 @@ const PainelMotorista = () => {
     }
   }
 
-  const lista = atendimentos ?? []
+  const todas = atendimentos ?? []
+  // A lista de cima é de hoje em diante; as anteriores ficam no histórico, da mais recente para a mais antiga.
+  const lista = todas.filter(trecho => diaLocal(new Date(trecho.saidaPrevistaEm)) >= hoje)
+  const anteriores = todas.filter(trecho => diaLocal(new Date(trecho.saidaPrevistaEm)) < hoje).reverse()
   const deHoje = lista.filter(trecho => diaLocal(new Date(trecho.saidaPrevistaEm)) === hoje)
   const proximos = lista.filter(trecho => diaLocal(new Date(trecho.saidaPrevistaEm)) > hoje)
-  const trecho = lista.find(item => item.id === selecionado)
+  const trecho = todas.find(item => item.id === selecionado)
   const resumo = selecionado ? resumos[selecionado] : undefined
   const confirmadosHoje = deHoje.reduce((soma, item) => soma + (resumos[item.id]?.totais.confirmados ?? 0), 0)
   const proximaSaida = deHoje.find(item => !encerrada(item) && new Date(item.saidaPrevistaEm).getTime() > agora)
@@ -167,7 +174,21 @@ const PainelMotorista = () => {
   const ocupacao = resumo && resumo.capacidade > 0 ? Math.min((resumo.totais.confirmados / resumo.capacidade) * 100, 100) : 0
   const comMovimento = (resumo?.paradas ?? []).filter(parada => !parada.semMovimentacao).length
   const porNome = (a: Passageiro, b: Passageiro) => a.estudante.usuario.nome.localeCompare(b.estudante.usuario.nome)
-  const mostrarEmbarque = emAndamento || trecho?.status === 'CONCLUIDO'
+  // Concluída sem nenhum embarque registrado: ninguém marcou, então não dá para dizer quem faltou (o back também não lança falta).
+  const mostrarEmbarque = emAndamento || (trecho?.status === 'CONCLUIDO' && (resumo?.totais.embarcados ?? 0) > 0)
+
+  const embarcar = async (passageiro: Passageiro) => {
+    if (!selecionado) return
+    setRegistrando(passageiro.id)
+    try {
+      await registrarEmbarque(selecionado, passageiro.id)
+      await carregarResumo(selecionado)
+    } catch (error) {
+      setErro((error as Error).message)
+    } finally {
+      setRegistrando(undefined)
+    }
+  }
   const diasSeguintes = [...new Set(proximos.map(item => diaLocal(new Date(item.saidaPrevistaEm))))].slice(0, 7)
 
   return (
@@ -333,7 +354,7 @@ const PainelMotorista = () => {
                   <Flex gap='1rem' style={{ flexWrap: 'wrap' }}>
                     <Indicador valor={resumo.totais.confirmados} rotulo='confirmados' cor='#2F5FD8' />
                     <Indicador valor={resumo.vagas} rotulo={resumo.vagas === 1 ? 'vaga livre' : 'vagas livres'} cor='#059669' />
-                    {emAndamento || trecho.status === 'CONCLUIDO' ? (
+                    {mostrarEmbarque ? (
                       <Indicador valor={`${resumo.totais.embarcados}/${resumo.totais.confirmados}`} rotulo='embarcaram' cor='#7C3AED' />
                     ) : (
                       <Indicador valor={comMovimento} rotulo={comMovimento === 1 ? 'parada com gente' : 'paradas com gente'} />
@@ -349,6 +370,16 @@ const PainelMotorista = () => {
                       ? 'a lista não muda mais por confirmação'
                       : 'confirmações ainda abertas, a lista pode mudar'}
                   </Text>
+                  {trecho.status === 'CONCLUIDO' && !mostrarEmbarque && resumo.totais.confirmados > 0 && (
+                    <Text color='blueSlate' fontSize='1.3rem'>
+                      Os embarques não foram registrados nesta viagem.
+                    </Text>
+                  )}
+                  {emAndamento && resumo.totais.confirmados > 0 && (
+                    <Text color='royalAzure' fontSize='1.3rem' fontWeight='bold'>
+                      Abra cada parada e toque em &quot;Embarcou&quot; quando o aluno subir. Quem não for marcado leva falta.
+                    </Text>
+                  )}
                 </>
               )}
             </Secao>
@@ -427,8 +458,8 @@ const PainelMotorista = () => {
                                 <Text color='blueSlate' fontSize='1.3rem'>Carregando alunos...</Text>
                               ) : (
                                 [
-                                  { titulo: 'Embarcam aqui', cor: '#2F5FD8', lista: passageiros.filter(p => p.origemId === parada.id), outra: (p: Passageiro) => `desce em ${paradaPorId.get(p.destinoId)?.nome ?? '—'}` },
-                                  { titulo: 'Descem aqui', cor: '#059669', lista: passageiros.filter(p => p.destinoId === parada.id), outra: (p: Passageiro) => `embarca em ${paradaPorId.get(p.origemId)?.nome ?? '—'}` },
+                                  { titulo: 'Embarcam aqui', embarque: true, cor: '#2F5FD8', lista: passageiros.filter(p => p.origemId === parada.id), outra: (p: Passageiro) => `desce em ${paradaPorId.get(p.destinoId)?.nome ?? '—'}` },
+                                  { titulo: 'Descem aqui', embarque: false, cor: '#059669', lista: passageiros.filter(p => p.destinoId === parada.id), outra: (p: Passageiro) => `embarca em ${paradaPorId.get(p.origemId)?.nome ?? '—'}` },
                                 ].filter(grupo => grupo.lista.length > 0).map(grupo => (
                                   <Flex key={grupo.titulo} direction='column' gap='0.8rem'>
                                     <Text fontSize='1.2rem' fontWeight='bold' style={{ color: grupo.cor }}>
@@ -446,7 +477,28 @@ const PainelMotorista = () => {
                                               Matrícula {passageiro.estudante.matricula} · {grupo.outra(passageiro)}
                                             </Text>
                                           </Flex>
-                                          {mostrarEmbarque && (
+                                          {emAndamento && grupo.embarque && !embarcou ? (
+                                            <button
+                                              type='button'
+                                              disabled={registrando === passageiro.id}
+                                              onClick={() => embarcar(passageiro)}
+                                              aria-label={`Registrar embarque de ${passageiro.estudante.usuario.nome}`}
+                                              style={{
+                                                background: '#2F5FD8',
+                                                border: 'none',
+                                                borderRadius: '1rem',
+                                                color: '#FFFFFF',
+                                                cursor: 'pointer',
+                                                fontSize: '1.3rem',
+                                                fontWeight: 700,
+                                                minHeight: '4rem',
+                                                padding: '0 1.4rem',
+                                                whiteSpace: 'nowrap',
+                                              }}
+                                            >
+                                              {registrando === passageiro.id ? 'Registrando...' : '✓ Embarcou'}
+                                            </button>
+                                          ) : mostrarEmbarque && (
                                             <Etiqueta
                                               texto={embarcou ? `Embarcou ${hora(passageiro.embarques[0].registradoEm)}` : 'Não embarcou'}
                                               cor={embarcou ? '#059669' : '#B45309'}
@@ -487,6 +539,54 @@ const PainelMotorista = () => {
                 </Flex>
               )
             })}
+          </Secao>
+        )}
+
+        {anteriores.length > 0 && (
+          <Secao titulo='Últimos 30 dias' extra={<Text color='blueSlate' fontSize='1.3rem'>{anteriores.length}</Text>}>
+            <Flex direction='column'>
+              {anteriores.map(item => {
+                const dia = diaLocal(new Date(item.saidaPrevistaEm))
+                const ativo = item.id === selecionado
+                return (
+                  <button
+                    key={item.id}
+                    type='button'
+                    aria-pressed={ativo}
+                    onClick={() => {
+                      if (!ativo) {
+                        setPassageiros(null)
+                        setSelecionado(item.id)
+                      }
+                      // Os detalhes ficam no topo da tela.
+                      window.scrollTo({ top: 0, behavior: 'smooth' })
+                    }}
+                    style={{
+                      alignItems: 'center',
+                      background: ativo ? '#F0F6FF' : 'transparent',
+                      border: 'none',
+                      borderBottom: '1px solid #F1F5F9',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      gap: '1rem',
+                      justifyContent: 'space-between',
+                      padding: '1rem 0.4rem',
+                      textAlign: 'left',
+                      width: '100%',
+                    }}
+                  >
+                    <span style={{ color: '#132A4D', fontSize: '1.4rem', fontWeight: 700 }}>
+                      {maiuscula(formatarDia(dia, { weekday: 'short', day: 'numeric', month: 'short' }))} · {hora(item.saidaPrevistaEm)}
+                    </span>
+                    <span style={{ color: '#64748B', fontSize: '1.3rem', textAlign: 'right' }}>
+                      <span style={{ color: sentidoVisual[item.sentido].cor, fontWeight: 700 }}>{sentidoVisual[item.sentido].label}</span>
+                      {' · '}
+                      {item.viagem.nomeRota} · {encerrada(item) ? statusVisual[item.status].label : 'Não concluída'}
+                    </span>
+                  </button>
+                )
+              })}
+            </Flex>
           </Secao>
         )}
       </Flex>
