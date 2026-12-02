@@ -86,9 +86,10 @@ const MenuCard = () => {
           ['/depositar_dinheiro', '/depositar_pix', '/deposito_realizado'].includes(
             router.pathname,
           )
-        const isNoticesSection = item.href === '/avisos' && router.pathname === '/alertas'
+        // A central abre pelo sino do Início (aluno) ou do painel (motorista).
+        const isHomeSection = ['/inicio', '/motorista'].includes(item.href) && router.pathname === '/alertas'
         const isActive =
-          router.pathname === item.href || isProfileSection || isTripSection || isWalletSection || isNoticesSection
+          router.pathname === item.href || isProfileSection || isTripSection || isWalletSection || isHomeSection
 
         return (
           <A
