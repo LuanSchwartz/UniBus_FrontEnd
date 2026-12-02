@@ -73,8 +73,35 @@ export const clearToken = () => {
   localStorage.removeItem(TOKEN_KEY)
 }
 
+// Sessão de 1 h no back: enquanto a pessoa usa o app, troca o token por um novo depois de 30 min.
+// Quem fica mais de 1 h parado precisa entrar de novo. Mesma conta, então o cache continua valendo.
+const RENOVAR_APOS_MS = 30 * 60_000
+let renovando: Promise<void> | null = null
+
+const emitidoHa = (token: string) => {
+  try {
+    const { iat } = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return Date.now() - iat * 1000
+  } catch {
+    return 0
+  }
+}
+
+const renovarSessao = (token: string) => {
+  renovando ??= fetch('/api/v1/auth/renovar', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+    .then(async res => {
+      // Só troca se ninguém saiu ou entrou em outra conta enquanto isso.
+      if (res.ok && getToken() === token) localStorage.setItem(TOKEN_KEY, (await res.json()).token)
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      renovando = null
+    })
+}
+
 export const api = async <T>(path: string, options: { method?: string; body?: unknown } = {}) => {
   const token = getToken()
+  if (token && !path.startsWith('/auth/') && emitidoHa(token) > RENOVAR_APOS_MS) renovarSessao(token)
   // FormData (envio de arquivo) vai como multipart; o navegador define o Content-Type.
   const multipart = options.body instanceof FormData
   const res = await fetch(`/api/v1${path}`, {
