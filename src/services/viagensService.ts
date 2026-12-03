@@ -190,7 +190,8 @@ const buscarViagens = async () => {
   // Só a última semana e o que vem pela frente: sem isso a lista cresce para sempre.
   const desde = diaLocal(new Date(Date.now() - DIAS_DE_HISTORICO * 86_400_000))
   const [trechos, usuario, meus] = await Promise.all([
-    todasPaginas<Trecho>(`/operacao/trechos?desde=${desde}`),
+    // resumo=1: só as paradas que a lista usa (pontas, faculdade e ponto de embarque); os detalhes buscam todas.
+    todasPaginas<Trecho>(`/operacao/trechos?desde=${desde}&resumo=1`),
     getUsuario(),
     meusPontos(),
   ])
