@@ -112,6 +112,7 @@ const Login = () => {
 
         <button
           type='button'
+          onClick={() => router.push('/recuperar_senha')}
           style={{
             alignSelf: 'flex-end',
             background: 'transparent',

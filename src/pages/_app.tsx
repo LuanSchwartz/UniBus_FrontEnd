@@ -9,7 +9,7 @@ import '@nexpy/design-system/dist/preflight.css'
 
 export default function App({ Component, pageProps }: AppProps) {
   const router = useRouter()
-  const isPublic = router.pathname === '/' || router.pathname === '/login'
+  const isPublic = ['/', '/login', '/recuperar_senha'].includes(router.pathname)
 
   useEffect(() => {
     if (!isPublic && !getToken()) router.replace('/login')
