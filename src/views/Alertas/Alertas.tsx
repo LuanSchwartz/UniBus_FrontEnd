@@ -3,6 +3,7 @@ import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 
 import { type Alerta, type Tema, listarAlertas, marcarLida } from '@/services/alertasService'
+import { listarAvisos } from '@/services/avisosService'
 
 const timeZone = 'America/Sao_Paulo'
 
@@ -37,6 +38,18 @@ const Alertas = () => {
   const [temMais, setTemMais] = useState(false)
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
+  // Mensagens longas começam em 3 linhas; tocar no card abre e fecha.
+  const [abertos, setAbertos] = useState<Set<string>>(new Set())
+  // shortcut: a notificação não traz o aviso de origem, então casa por título + mensagem com a lista de avisos;
+  // aviso expirado some da lista e fica sem nível. Upgrade: o back mandar aviso.importante na notificação.
+  const [importancia, setImportancia] = useState<Map<string, boolean>>(new Map())
+
+  useEffect(() => {
+    listarAvisos()
+      .then(avisos => setImportancia(new Map(avisos.map(aviso => [`${aviso.mensageTitle}
+${aviso.mensageDescription}`, aviso.importante]))))
+      .catch(() => undefined)
+  }, [])
 
   const carregar = async (numero: number) => {
     setCarregando(true)
@@ -132,17 +145,30 @@ const Alertas = () => {
         {(alertas ?? []).map(alerta => {
           const visual = temaVisual[alerta.tema] ?? temaVisual.OPERACAO
           const lida = Boolean(alerta.lidaEm)
+          const importante = alerta.tema === 'AVISOS_OPERADOR' ? importancia.get(`${alerta.titulo}
+${alerta.mensagem}`) : undefined
+          const longo = alerta.mensagem.length > 140
+          const aberto = abertos.has(alerta.id)
           return (
             <button
               key={alerta.id}
               type='button'
-              onClick={() => lerAlerta(alerta)}
+              onClick={() => {
+                lerAlerta(alerta)
+                if (longo) setAbertos(atual => {
+                  const novo = new Set(atual)
+                  if (aberto) novo.delete(alerta.id)
+                  else novo.add(alerta.id)
+                  return novo
+                })
+              }}
+              aria-expanded={longo ? aberto : undefined}
               aria-label={`${lida ? '' : 'Não lida. '}${alerta.titulo}`}
               style={{
                 background: lida ? '#FFFFFF' : '#F8FBFF',
                 border: `1px solid ${lida ? '#EEF2F7' : '#DCEAFF'}`,
                 borderRadius: '1.4rem',
-                cursor: lida ? 'default' : 'pointer',
+                cursor: lida && !longo ? 'default' : 'pointer',
                 display: 'flex',
                 gap: '1.2rem',
                 padding: '1.4rem',
@@ -163,11 +189,21 @@ const Alertas = () => {
               />
               <Flex direction='column' gap='0.4rem' flex={1}>
                 <Flex justifyContent='space-between' alignItems='center' gap='1rem'>
-                  <span
-                    style={{ background: visual.fundo, borderRadius: '1rem', color: visual.cor, fontSize: '1.1rem', fontWeight: 700, padding: '0.2rem 0.8rem' }}
-                  >
-                    {visual.rotulo}
-                  </span>
+                  <Flex gap='0.6rem' alignItems='center'>
+                    <span
+                      style={{ background: visual.fundo, borderRadius: '1rem', color: visual.cor, fontSize: '1.1rem', fontWeight: 700, padding: '0.2rem 0.8rem' }}
+                    >
+                      {visual.rotulo}
+                    </span>
+                    {importante !== undefined && (
+                      <span
+                        style={{ background: importante ? '#FEF2F2' : '#F1F5F9', borderRadius: '1rem', color: importante ? '#DC2626' : '#64748B',
+                          fontSize: '1.1rem', fontWeight: 700, padding: '0.2rem 0.8rem' }}
+                      >
+                        {importante ? '⚠ Importante' : 'Informativo'}
+                      </span>
+                    )}
+                  </Flex>
                   <Text color='blueSlate' fontSize='1.2rem' style={{ whiteSpace: 'nowrap' }}>
                     {quando(alerta.criadoEm)}
                   </Text>
@@ -175,9 +211,24 @@ const Alertas = () => {
                 <Text color='prussianBlue' fontWeight={lida ? 'normal' : 'bold'}>
                   {alerta.titulo}
                 </Text>
-                <Text color='blueSlate' fontSize='1.3rem' lineHeight='1.4'>
+                <Text
+                  color='blueSlate'
+                  fontSize='1.3rem'
+                  lineHeight='1.5'
+                  style={{
+                    whiteSpace: 'pre-line',
+                    ...(longo && !aberto
+                      ? { display: '-webkit-box', overflow: 'hidden', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3 }
+                      : {}),
+                  }}
+                >
                   {alerta.mensagem}
                 </Text>
+                {longo && (
+                  <Text color='royalAzure' fontSize='1.2rem' fontWeight='bold'>
+                    {aberto ? 'Mostrar menos' : 'Ler mais'}
+                  </Text>
+                )}
               </Flex>
             </button>
           )

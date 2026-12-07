@@ -19,6 +19,8 @@ type MyTripsCardProps = {
   arrivalTime: string
   seats: string
   bloqueio: string | null
+  embarcou?: boolean
+  faltou?: boolean
   // Mostrado acima do horário quando a lista mistura dias diferentes.
   dia?: string
 }
@@ -72,12 +74,18 @@ const MyTripsCard = ({
   arrivalTime,
   seats,
   bloqueio,
+  embarcou,
+  faltou,
   dia,
 }: MyTripsCardProps) => {
   const router = useRouter()
   // Antes da saída, a pendente sem prazo para confirmar e a viagem já iniciada ganham texto próprio.
   const situacao =
-    bloqueio === 'Viagem em andamento'
+    embarcou
+      ? { label: status === 'completed' ? 'Viagem concluída · você embarcou' : 'Embarque confirmado', cor: '#059669' }
+      : faltou
+      ? { label: 'Viagem concluída · você não embarcou', cor: '#B45309' }
+      : bloqueio === 'Viagem em andamento'
       ? { label: bloqueio, cor: '#2563EB' }
       : status === 'pending' && bloqueio
         ? { label: bloqueio, cor: '#64748B' }

@@ -14,6 +14,8 @@ type Participacao = {
   // Inclusão do operador depois do prazo: o estudante tem até 30 min (limitado à saída) para desistir com estorno.
   confirmacaoTardia?: boolean
   limiteEstornoEm?: string | null
+  // Embarque registrado pelo motorista, se houver.
+  embarques?: { registradoEm: string }[]
 }
 
 // Prazo de cancelamento desta participação: o da tardia, se houver, ou o normal do trecho.
@@ -67,6 +69,9 @@ export type Viagem = {
   origemId: string
   destinoId: string
   participacaoId?: string
+  embarcou: boolean
+  // Concluída com presença confirmada e sem embarque registrado (só com o back que informa embarques).
+  faltou: boolean
   ativa: boolean
   emEspera: boolean
   // Motivo para o botão de presença ficar desabilitado; null quando a ação ainda é permitida.
@@ -149,7 +154,8 @@ const paraViagem = (trecho: Trecho, participacao?: Participacao | null, meus: Me
         : confirmada
           ? 'confirmed'
           : 'pending',
-    proxima: saida > agora && trecho.status !== 'CANCELADO' && trecho.status !== 'CONCLUIDO',
+    // Em andamento continua entre as próximas até concluir.
+    proxima: (saida > agora || trecho.status === 'EM_ANDAMENTO') && trecho.status !== 'CANCELADO' && trecho.status !== 'CONCLUIDO',
     origin: origem?.cidade ?? '',
     destination: destino?.cidade ?? '',
     date: formatarData(saida),
@@ -168,6 +174,8 @@ const paraViagem = (trecho: Trecho, participacao?: Participacao | null, meus: Me
     origemId: origem?.id ?? '',
     destinoId: destino?.id ?? '',
     participacaoId: participacao?.id,
+    embarcou: Boolean(participacao?.embarques?.length),
+    faltou: trecho.status === 'CONCLUIDO' && confirmada && participacao?.embarques?.length === 0,
     ativa: trecho.status !== 'CANCELADO' && (confirmada || emEspera),
     emEspera,
     bloqueio: motivoBloqueio(trecho, participacao, confirmada || emEspera, emEspera, agora),
@@ -213,6 +221,8 @@ export type DetalheViagem = Viagem & {
   duracao: string
   tarifa: string
   cancelamentoAte: string
+  // Horário do embarque registrado pelo motorista, se houver.
+  embarcouAs?: string
   paradas: Parada[]
   transporte: { veiculo: Veiculo; motorista: string | null; extra: boolean }[]
 }
@@ -233,6 +243,7 @@ export const obterViagem = async (id: string): Promise<DetalheViagem> => {
     duracao: duracao(trecho.saidaPrevistaEm, trecho.chegadaPrevistaEm),
     tarifa: trecho.tarifa ?? '2.00',
     cancelamentoAte: hora(limiteCancelamento(trecho, trecho.minhaParticipacao)),
+    embarcouAs: trecho.minhaParticipacao?.embarques?.[0] && hora(trecho.minhaParticipacao.embarques[0].registradoEm),
     paradas: trecho.paradas,
     transporte: [
       trecho.veiculo && { veiculo: trecho.veiculo, motorista: trecho.motorista?.usuario.nome ?? null, extra: false },
@@ -268,3 +279,7 @@ export const alternarPresenca = async <T extends Viagem>(viagem: T): Promise<T> 
   limparCache('carteira')
   return { ...viagem, ...mudancas }
 }
+
+// QR que o motorista lê no embarque; vale até 6h depois da chegada prevista.
+export const obterQrEmbarque = (participacaoId: string) =>
+  api<{ qr: string; expiraEm: string }>(`/operacao/participacoes/${participacaoId}/qr`)

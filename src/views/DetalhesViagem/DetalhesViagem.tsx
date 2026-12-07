@@ -1,12 +1,13 @@
 import { Box, Button, Flex, Text } from '@nexpy/design-system'
 import Image from 'next/image'
 import { useRouter } from 'next/router'
+import { QRCodeSVG } from 'qrcode.react'
 import { type ReactNode, useEffect, useState } from 'react'
 
 import { sentidoVisual } from '@/components/sentidoTag/SentidoTag'
 import { getUsuario } from '@/services/api'
 import { formatarMoeda } from '@/services/carteiraService'
-import { type DetalheViagem, alternarPresenca, obterViagem } from '@/services/viagensService'
+import { type DetalheViagem, alternarPresenca, obterQrEmbarque, obterViagem } from '@/services/viagensService'
 
 import iconConfirmed from '../../../icons/iconconfirmed.svg'
 import iconCancel from '../../../icons/iconcancel.svg'
@@ -76,6 +77,8 @@ const DetalhesViagem = () => {
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [pontoEscola, setPontoEscola] = useState<string>()
+  const [qr, setQr] = useState<string>()
+  const [erroQr, setErroQr] = useState('')
 
   useEffect(() => {
     getUsuario()
@@ -102,8 +105,11 @@ const DetalhesViagem = () => {
   const occupiedSeats = trip.occupiedSeats
   const livres = Math.max(trip.totalSeats - occupiedSeats, 0)
   const direcao = sentidoVisual[trip.sentido]
-  const visual =
-    trip.bloqueio === 'Viagem em andamento'
+  const visual = trip.embarcou
+    ? { label: 'Embarque confirmado', background: 'turfeGreen', color: 'systemSafe' }
+    : trip.faltou
+    ? { label: 'Viagem concluída · você não embarcou', background: 'ivoryMist', color: 'systemWarning' }
+    : trip.bloqueio === 'Viagem em andamento'
       ? { label: trip.bloqueio, background: 'aliceBlue', color: 'royalAzure' }
       : trip.status === 'pending' && trip.bloqueio
         ? { label: trip.bloqueio, background: 'grey100', color: 'grey500' }
@@ -124,6 +130,15 @@ const DetalhesViagem = () => {
       setErro((error as Error).message)
     } finally {
       setEnviando(false)
+    }
+  }
+
+  const mostrarQr = async () => {
+    setErroQr('')
+    try {
+      setQr((await obterQrEmbarque(trip.participacaoId!)).qr)
+    } catch (error) {
+      setErroQr((error as Error).message)
     }
   }
 
@@ -205,6 +220,36 @@ const DetalhesViagem = () => {
             </Flex>
           </Flex>
         </Flex>
+
+        {trip.status === 'confirmed' && trip.participacaoId && !trip.embarcou && (
+          <Secao titulo='QR de embarque'>
+            {qr ? (
+              <Flex direction='column' alignItems='center' gap='1rem'>
+                <QRCodeSVG value={qr} size={220} title='QR de embarque' />
+                <Text color='blueSlate' fontSize='1.3rem' textAlign='center'>
+                  Mostre este código ao motorista quando subir no ônibus.
+                </Text>
+              </Flex>
+            ) : (
+              <Button
+                onClick={mostrarQr}
+                size='auto'
+                bg='royalAzure'
+                color='systemWhite'
+                borderRadius='1.2rem'
+                p='1.2rem 2rem'
+                textTransform='none'
+              >
+                Mostrar QR de embarque
+              </Button>
+            )}
+            {erroQr && (
+              <Text color='systemDanger' fontSize='1.3rem' role='alert'>
+                {erroQr}
+              </Text>
+            )}
+          </Secao>
+        )}
 
         <Secao titulo='Itinerário'>
           <Flex direction='column' position='relative'>
@@ -288,41 +333,55 @@ const DetalhesViagem = () => {
           ))}
         </Secao>
 
-        <Secao titulo='Vagas'>
-          <Flex justifyContent='space-between'>
-            <Text color='prussianBlue' fontWeight='bold'>
-              {occupiedSeats} de {trip.totalSeats} ocupadas
-            </Text>
-            <Text color='blueSlate'>
-              {livres} {livres === 1 ? 'livre' : 'livres'}
-            </Text>
-          </Flex>
-          <Box
-            w='100%'
-            h='0.9rem'
-            bg='grey100'
-            borderRadius='1rem'
-            overflow='hidden'
-            role='progressbar'
-            aria-label='Ocupação do ônibus'
-            aria-valuenow={occupiedSeats}
-            aria-valuemin={0}
-            aria-valuemax={trip.totalSeats}
-          >
-            <Box
-              w={`${occupancy}%`}
-              h='100%'
-              bg='royalAzure'
-              borderRadius='1rem'
-              transition='width 0.3s ease'
-            />
-          </Box>
-          {trip.emEspera && (
-            <Text color='blueSlate' fontSize='1.3rem'>
-              Você está na fila de espera e entra automaticamente se abrir uma vaga.
-            </Text>
-          )}
-        </Secao>
+        {trip.status === 'completed' ? (
+          (trip.embarcou || trip.faltou) && (
+            <Secao titulo='Seu embarque'>
+              <Text color={trip.embarcou ? 'systemSafe' : 'systemWarning'} fontWeight='bold' fontSize='1.4rem'>
+                {trip.embarcou
+                  ? `✓ Você embarcou${trip.embarcouAs ? ` às ${trip.embarcouAs}` : ''}.`
+                  : '⚠ Você não embarcou nesta viagem. A passagem não é devolvida.'}
+              </Text>
+            </Secao>
+          )
+        ) : (
+          trip.status !== 'canceled' && (
+            <Secao titulo='Vagas'>
+              <Flex justifyContent='space-between'>
+                <Text color='prussianBlue' fontWeight='bold'>
+                  {occupiedSeats} de {trip.totalSeats} ocupadas
+                </Text>
+                <Text color='blueSlate'>
+                  {livres} {livres === 1 ? 'livre' : 'livres'}
+                </Text>
+              </Flex>
+              <Box
+                w='100%'
+                h='0.9rem'
+                bg='grey100'
+                borderRadius='1rem'
+                overflow='hidden'
+                role='progressbar'
+                aria-label='Ocupação do ônibus'
+                aria-valuenow={occupiedSeats}
+                aria-valuemin={0}
+                aria-valuemax={trip.totalSeats}
+              >
+                <Box
+                  w={`${occupancy}%`}
+                  h='100%'
+                  bg='royalAzure'
+                  borderRadius='1rem'
+                  transition='width 0.3s ease'
+                />
+              </Box>
+              {trip.emEspera && (
+                <Text color='blueSlate' fontSize='1.3rem'>
+                  Você está na fila de espera e entra automaticamente se abrir uma vaga.
+                </Text>
+              )}
+            </Secao>
+          )
+        )}
 
         <Secao titulo='Passagem e prazos'>
           <Linha rotulo='Passagem' valor={formatarMoeda(trip.tarifa)} destaque />

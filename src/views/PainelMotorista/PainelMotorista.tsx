@@ -99,6 +99,8 @@ const PainelMotorista = () => {
   const [respondendo, setRespondendo] = useState<string>()
   const [paradaAberta, setParadaAberta] = useState<string>()
   const [registrando, setRegistrando] = useState<string>()
+  // Leitura de QR simulada para apresentação: a câmera é falsa, o embarque registrado é real.
+  const [leituraQr, setLeituraQr] = useState<{ nome?: string }>()
   const hoje = diaLocal(new Date(agora))
 
   const carregarResumo = useCallback(async (trechoId: string) => {
@@ -203,16 +205,52 @@ const PainelMotorista = () => {
     try {
       await registrarEmbarque(selecionado, passageiro.id)
       await carregarResumo(selecionado)
+      return true
     } catch (error) {
       setErro((error as Error).message)
+      return false
     } finally {
       setRegistrando(undefined)
     }
+  }
+
+  // Simulação: "lê" o QR do próximo aluno da parada que ainda não embarcou.
+  const lerQr = async (lista: Passageiro[]) => {
+    const alvo = [...lista].sort(porNome).find(p => p.embarques.length === 0)
+    if (!alvo) return
+    setLeituraQr({})
+    await new Promise(resolve => setTimeout(resolve, 2000))
+    if (!(await embarcar(alvo))) return setLeituraQr(undefined)
+    setLeituraQr({ nome: alvo.estudante.usuario.nome })
+    setTimeout(() => setLeituraQr(undefined), 1500)
   }
   const diasSeguintes = [...new Set(proximos.map(item => diaLocal(new Date(item.saidaPrevistaEm))))].slice(0, 7)
 
   return (
     <Flex direction='column' bg='grey200' minHeight='100vh' pb='12rem'>
+      {leituraQr && (
+        <Flex
+          role='status'
+          direction='column'
+          alignItems='center'
+          justifyContent='center'
+          gap='2rem'
+          style={{ background: 'rgba(0, 0, 0, 0.88)', inset: 0, position: 'fixed', zIndex: 50 }}
+        >
+          <style>{'@keyframes varrerQr { from { top: 0 } to { top: calc(100% - 3px) } }'}</style>
+          <div style={{ border: `3px solid ${leituraQr.nome ? '#10B981' : '#FFFFFF'}`, borderRadius: '1.6rem', height: '22rem', position: 'relative', width: '22rem' }}>
+            {leituraQr.nome ? (
+              <span style={{ color: '#10B981', fontSize: '8rem', left: '50%', position: 'absolute', top: '50%', transform: 'translate(-50%, -50%)' }}>✓</span>
+            ) : (
+              <span style={{ animation: 'varrerQr 1s ease-in-out infinite alternate', background: '#2F5FD8', boxShadow: '0 0 12px #2F5FD8',
+                height: '3px', left: '1rem', position: 'absolute', right: '1rem' }} />
+            )}
+          </div>
+          <Text color='systemWhite' fontSize='1.8rem' fontWeight='bold' textAlign='center'>
+            {leituraQr.nome ? `${leituraQr.nome} embarcou` : 'Aponte a câmera para o QR do aluno...'}
+          </Text>
+        </Flex>
+      )}
       <Flex direction='column' bg='prussianBlue' p='4.5rem 2.4rem 7rem' gap='1rem'>
         <Flex justifyContent='space-between' alignItems='center'>
           <Text fontSize='1.3rem' color='paleSlate'>
@@ -491,9 +529,22 @@ const PainelMotorista = () => {
                                   { titulo: 'Descem aqui', embarque: false, cor: '#059669', lista: passageiros.filter(p => p.destinoId === parada.id), outra: (p: Passageiro) => `embarca em ${paradaPorId.get(p.origemId)?.nome ?? '—'}` },
                                 ].filter(grupo => grupo.lista.length > 0).map(grupo => (
                                   <Flex key={grupo.titulo} direction='column' gap='0.8rem'>
-                                    <Text fontSize='1.2rem' fontWeight='bold' style={{ color: grupo.cor }}>
-                                      {grupo.titulo} · {grupo.lista.length}
-                                    </Text>
+                                    <Flex justifyContent='space-between' alignItems='center'>
+                                      <Text fontSize='1.2rem' fontWeight='bold' style={{ color: grupo.cor }}>
+                                        {grupo.titulo} · {grupo.lista.length}
+                                      </Text>
+                                      {emAndamento && grupo.embarque && grupo.lista.some(p => p.embarques.length === 0) && (
+                                        <button
+                                          type='button'
+                                          disabled={Boolean(leituraQr)}
+                                          onClick={() => lerQr(grupo.lista)}
+                                          style={{ background: '#132A4D', border: 'none', borderRadius: '1rem', color: '#FFFFFF', cursor: 'pointer',
+                                            fontSize: '1.2rem', fontWeight: 700, minHeight: '3.2rem', padding: '0 1.2rem' }}
+                                        >
+                                          📷 Ler QR
+                                        </button>
+                                      )}
+                                    </Flex>
                                     {[...grupo.lista].sort(porNome).map(passageiro => {
                                       const embarcou = passageiro.embarques.length > 0
                                       return (
