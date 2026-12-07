@@ -10,6 +10,7 @@ import iconCancel from '../../../icons/iconcancel.svg'
 import MyTripsCard, { Parada } from '@/components/myTripsCard/MyTripsCard'
 import NoticesCard from '@/components/noticesCard/NoticesCard'
 import SinoAlertas from '@/components/sinoAlertas/SinoAlertas'
+import AvisoCadastro from '@/components/avisoCadastro/AvisoCadastro'
 import { sentidoVisual } from '@/components/sentidoTag/SentidoTag'
 import { type Usuario, getUsuario, ultimoValor } from '@/services/api'
 import { type Aviso, listarAvisos } from '@/services/avisosService'
@@ -123,7 +124,11 @@ const Home = () => {
 
   const aviso = !proxima
     ? null
-    : proxima.emEspera
+    : proxima.embarcou
+      ? { cor: '#059669', fundo: '#ECFDF5', texto: 'Embarque confirmado. Boa viagem!' }
+      : proxima.bloqueio === 'Viagem em andamento'
+      ? { cor: '#2563EB', fundo: '#EFF6FF', texto: isConfirmed ? 'Sua viagem já começou. Boa viagem!' : 'Esta viagem já está em andamento.' }
+      : proxima.emEspera
       ? { cor: '#7C3AED', fundo: '#F5F0FF', texto: 'Você está na fila de espera desta viagem.' }
       : isConfirmed
         ? { cor: '#059669', fundo: '#ECFDF5', texto: 'Presença confirmada. Boa viagem!' }
@@ -144,6 +149,8 @@ const Home = () => {
         <Text fontSize='3rem' color='systemWhite' fontWeight='bold'>
           {nome ? `Olá, ${nome}!` : 'Olá!'}
         </Text>
+
+        <AvisoCadastro />
 
         {resumoPreferencias && (
           <button
@@ -341,6 +348,8 @@ const Home = () => {
               status={viagem.status}
               sentido={viagem.sentido}
               bloqueio={viagem.bloqueio}
+              embarcou={viagem.embarcou}
+              faltou={viagem.faltou}
               dia={diaRelativo(viagem.dia, hoje)}
               origin={viagem.origin}
               destination={viagem.destination}

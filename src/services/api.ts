@@ -164,6 +164,10 @@ export const perfilLabel = { ESTUDANTE: 'Estudante', MOTORISTA: 'Motorista', OPE
 
 export const getUsuario = () => emCache('usuario', () => api<Usuario>('/usuarios/me'))
 
+// /usuarios/me não traz a situação do cadastro; só a rota do estudante traz.
+export const getStatusCadastro = () =>
+  emCache('cadastro', () => api<{ statusCadastro: string }>('/estudantes/me').then(e => e.statusCadastro))
+
 // O back só permite ao próprio usuário alterar nome e telefone; o resto é feito pelo operador.
 export const atualizarUsuario = async (dados: { nome?: string; telefone?: string }) => {
   const usuario = await api<Usuario>('/usuarios/me', { method: 'PATCH', body: dados })

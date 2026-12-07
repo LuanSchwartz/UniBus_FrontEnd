@@ -1,10 +1,10 @@
 import { Flex, Text } from '@nexpy/design-system'
 
 import Image from 'next/image'
+import { useState } from 'react'
 import iconNoticeSafe from '../../../icons/iconnoticesafe.svg'
 import iconNoticeWarnig from '../../../icons/iconnoticewarning.svg'
 import iconNoticeDanger from '../../../icons/iconnoticedanger.svg'
-import iconArrowRight from '../../../icons/iconarrow.svg'
 
 export type NoticesStatus = 'safe' | 'warning' | 'danger'
 
@@ -42,6 +42,9 @@ const NoticesCard = ({
   mensageDescription,
 }: NoticesCardProps) => {
   const visual = statusConfiguration[status]
+  const [aberto, setAberto] = useState(false)
+  // Texto longo começa em 3 linhas; o estudante abre se quiser ler tudo.
+  const longo = (mensageDescription?.length ?? 0) > 140
 
   return (
     <Flex
@@ -52,8 +55,8 @@ const NoticesCard = ({
       borderColor={visual.backgroundColorCicle}
       p='1.5rem'
       borderRadius='1rem'
-      gap='1rem'
-      alignItems='center'
+      gap='1.2rem'
+      alignItems='flex-start'
     >
       <Flex
         bg={visual.backgroundColorCicle}
@@ -66,17 +69,37 @@ const NoticesCard = ({
       >
         <Image src={visual.icon} alt='' width={16} height={16} />
       </Flex>
-      <Flex direction='column' gap='0.5rem'>
-        <Flex direction='column'>
-          <Text fontWeight='bold'>{mensageTitle}</Text>
-          <Text color='coolSteal'>
+      <Flex direction='column' gap='0.8rem' flex={1} minWidth={0}>
+        <Flex direction='column' gap='0.2rem'>
+          <Text fontWeight='bold' lineHeight='1.3'>{mensageTitle}</Text>
+          <Text color='coolSteal' fontSize='1.2rem'>
             {date} • {hours}
           </Text>
         </Flex>
-        <Text color='blueSlate'>{mensageDescription}</Text>
-      </Flex>
-      <Flex alignSelf='center' ml='auto'>
-      <Image src={iconArrowRight} alt='' width={24} height={24} />
+        <Text
+          color='blueSlate'
+          fontSize='1.4rem'
+          lineHeight='1.5'
+          style={{
+            whiteSpace: 'pre-line',
+            ...(longo && !aberto
+              ? { display: '-webkit-box', overflow: 'hidden', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3 }
+              : {}),
+          }}
+        >
+          {mensageDescription}
+        </Text>
+        {longo && (
+          <button
+            type='button'
+            onClick={() => setAberto(valor => !valor)}
+            aria-expanded={aberto}
+            style={{ alignSelf: 'flex-start', background: 'transparent', border: 'none', color: '#2F5FD8',
+              cursor: 'pointer', fontSize: '1.3rem', fontWeight: 700, padding: 0 }}
+          >
+            {aberto ? 'Mostrar menos' : 'Ler mais'}
+          </button>
+        )}
       </Flex>
     </Flex>
   )

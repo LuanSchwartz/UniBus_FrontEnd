@@ -4,6 +4,7 @@ import { useRouter } from 'next/router'
 import { useEffect, useState } from 'react'
 
 import MyTripsCard from '@/components/myTripsCard/MyTripsCard'
+import AvisoCadastro from '@/components/avisoCadastro/AvisoCadastro'
 import { type Preferencias, type Turno, getPreferencias } from '@/services/preferenciasService'
 import { type Viagem, combinaComPreferencias, diaLocal, listarViagens } from '@/services/viagensService'
 
@@ -88,6 +89,9 @@ const Viagens = () => {
   )
   const viagensDoDia = viagensDoFiltro.filter(viagem => viagem.dia === diaSelecionado)
   const semana = semanaDe(diaSelecionado)
+  // Em "Próximas" o calendário vai só de hoje em diante.
+  const soFuturo = filtro === 'proximas'
+  const semanaComHoje = soFuturo && semana[0] <= hoje
   const mesSelecionado = diaSelecionado.slice(0, 7)
 
   return (
@@ -96,6 +100,9 @@ const Viagens = () => {
         <Text fontSize='3.4rem' fontWeight='bold' px='3.5rem' pb='1.5rem'>
           Minhas viagens
         </Text>
+        <Flex direction='column' px='2.4rem'>
+          <AvisoCadastro />
+        </Flex>
 
         <Flex justifyContent='space-around'>
           {filtros.map(([valor, rotulo]) => (
@@ -113,7 +120,11 @@ const Viagens = () => {
                 padding: '1rem 4rem',
                 cursor: 'pointer',
               }}
-              onClick={() => setFiltro(valor)}
+              onClick={() => {
+                setFiltro(valor)
+                // "Próximas" não mostra dias passados: volta para hoje.
+                if (valor === 'proximas' && diaSelecionado < hoje) setDiaSelecionado(hoje)
+              }}
             >
               {rotulo}
             </button>
@@ -143,7 +154,11 @@ const Viagens = () => {
                 type='date'
                 aria-label='Escolher data no calendário'
                 value={diaSelecionado}
-                onChange={evento => evento.target.value && setDiaSelecionado(evento.target.value)}
+                min={soFuturo ? hoje : undefined}
+                onChange={evento => {
+                  const dia = evento.target.value
+                  if (dia) setDiaSelecionado(soFuturo && dia < hoje ? hoje : dia)
+                }}
                 style={{ cursor: 'pointer', inset: 0, opacity: 0, position: 'absolute', width: '100%' }}
               />
             </label>
@@ -170,8 +185,14 @@ const Viagens = () => {
               <button
                 type='button'
                 aria-label='Semana anterior'
-                onClick={() => setDiaSelecionado(dia => somarDias(dia, -7))}
-                style={botaoRedondo}
+                disabled={semanaComHoje}
+                onClick={() =>
+                  setDiaSelecionado(dia => {
+                    const anterior = somarDias(dia, -7)
+                    return soFuturo && anterior < hoje ? hoje : anterior
+                  })
+                }
+                style={{ ...botaoRedondo, cursor: semanaComHoje ? 'default' : 'pointer', opacity: semanaComHoje ? 0.35 : 1 }}
               >
                 ‹
               </button>
@@ -193,11 +214,13 @@ const Viagens = () => {
               const outroMes = dia.slice(0, 7) !== mesSelecionado
               const quantidade = viagensDoFiltro.filter(viagem => viagem.dia === dia).length
               const nomeDia = maiuscula(formatar(dia, { weekday: 'short' }).replace('.', ''))
+              const passado = soFuturo && dia < hoje
 
               return (
                 <button
                   key={dia}
                   type='button'
+                  disabled={passado}
                   aria-pressed={selecionado}
                   aria-label={`${maiuscula(formatar(dia, { weekday: 'long', day: 'numeric', month: 'long' }))}${
                     ehHoje ? ', hoje' : ''
@@ -209,7 +232,8 @@ const Viagens = () => {
                     border: 'none',
                     borderRadius: '1.4rem',
                     color: selecionado ? '#FFFFFF' : outroMes ? '#94A3B8' : '#132A4D',
-                    cursor: 'pointer',
+                    cursor: passado ? 'default' : 'pointer',
+                    opacity: passado ? 0.35 : 1,
                     display: 'flex',
                     flex: 1,
                     flexDirection: 'column',
@@ -310,6 +334,8 @@ const Viagens = () => {
             status={viagem.status}
             sentido={viagem.sentido}
             bloqueio={viagem.bloqueio}
+            embarcou={viagem.embarcou}
+            faltou={viagem.faltou}
             origin={viagem.origin}
             destination={viagem.destination}
             boarding={viagem.boarding}
